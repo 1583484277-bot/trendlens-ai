@@ -1,0 +1,131 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Clock, Download, Heart, MessageCircle, Play, RotateCcw, Upload, UserPlus } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { axisProps, PageHeader, Panel, StatCard, tooltipStyle } from "@/components/analytics-ui";
+import { useData } from "@/lib/data-store";
+import { downloadText, parseCsv, recordsToCsv } from "@/lib/csv";
+import { buildDemoRecords } from "@/lib/demo-data";
+import { avgWatchPerPlay, fmt, periodChange, sum } from "@/lib/metrics";
+import type { DailyRecord } from "@/lib/analytics-types";
+
+export const Route = createFileRoute("/behavior")({
+  head: () => ({
+    meta: [
+      { title: "用户行为分析 · TrendLens AI" },
+      { name: "description", content: "分析播放次数、观看时长、点赞、评论与关注等短视频用户行为指标，支持 CSV 导入。" },
+      { property: "og:title", content: "用户行为分析 · TrendLens AI" },
+      { property: "og:description", content: "播放、观看时长与互动指标的可视化分析。" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Behavior,
+});
+
+const short = (d: string) => d.slice(5);
+
+function Behavior() {
+  const { dataset, importRecords, addRecord, resetDemo } = useData();
+  const r = dataset.records;
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    const { records, errors } = parseCsv(await f.text());
+    if (!records.length) { toast.error("导入失败", { description: errors[0] }); return; }
+    importRecords(records, `导入数据：${f.name}`);
+    toast.success(`已导入 ${records.length} 行数据`, errors.length ? { description: `跳过 ${errors.length} 行无效数据` } : undefined);
+  };
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 md:px-6">
+      <PageHeader title="用户行为分析" desc="播放、观看时长与互动行为的趋势与结构"
+        actions={<>
+          <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+          <Button onClick={() => fileRef.current?.click()}><Upload />导入 CSV</Button>
+          <Button variant="outline" onClick={() => downloadText("trendlens-模板.csv", recordsToCsv(buildDemoRecords(3)), "text/csv")}><Download />下载模板</Button>
+          <Button variant="ghost" onClick={() => { resetDemo(); toast("已恢复演示数据"); }}><RotateCcw />恢复演示数据</Button>
+        </>} />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <StatCard label="播放次数" value={fmt(sum(r, "plays"))} change={periodChange(r, "plays")} icon={<Play className="size-4" />} />
+        <StatCard label="观看时长(分钟)" value={fmt(sum(r, "watchMinutes"))} change={periodChange(r, "watchMinutes")} icon={<Clock className="size-4" />} />
+        <StatCard label="单次观看" value={avgWatchPerPlay(r).toFixed(2) + " 分"} icon={<Clock className="size-4" />} />
+        <StatCard label="点赞" value={fmt(sum(r, "likes"))} change={periodChange(r, "likes")} icon={<Heart className="size-4" />} />
+        <StatCard label="评论" value={fmt(sum(r, "comments"))} change={periodChange(r, "comments")} icon={<MessageCircle className="size-4" />} />
+        <StatCard label="新增关注" value={fmt(sum(r, "follows"))} change={periodChange(r, "follows")} icon={<UserPlus className="size-4" />} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="播放次数与观看时长趋势">
+          <div className="h-72"><ResponsiveContainer>
+            <LineChart data={r}><CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="date" tickFormatter={short} {...axisProps} /><YAxis {...axisProps} tickFormatter={(v) => fmt(v)} width={56} />
+              <Tooltip {...tooltipStyle} /><Legend wrapperStyle={{ fontSize: 12 }} />
+              <Line dataKey="plays" name="播放次数" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
+              <Line dataKey="watchMinutes" name="观看分钟" stroke="var(--chart-2)" strokeWidth={2} dot={false} />
+            </LineChart></ResponsiveContainer></div>
+        </Panel>
+        <Panel title="每日互动行为">
+          <div className="h-72"><ResponsiveContainer>
+            <BarChart data={r}><CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="date" tickFormatter={short} {...axisProps} /><YAxis {...axisProps} tickFormatter={(v) => fmt(v)} width={56} />
+              <Tooltip {...tooltipStyle} /><Legend wrapperStyle={{ fontSize: 12 }} />
+              <Bar dataKey="likes" name="点赞" stackId="a" fill="var(--chart-1)" />
+              <Bar dataKey="comments" name="评论" stackId="a" fill="var(--chart-3)" />
+              <Bar dataKey="follows" name="关注" stackId="a" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
+            </BarChart></ResponsiveContainer></div>
+        </Panel>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Panel title="手动录入单日数据" desc="同日期数据将被覆盖">
+          <ManualForm onSubmit={(rec) => { addRecord(rec); toast.success(`已录入 ${rec.date} 数据`); }} />
+        </Panel>
+        <Panel title="明细数据" className="lg:col-span-2">
+          <div className="max-h-96 overflow-auto">
+            <Table><TableHeader><TableRow>{["日期", "播放", "观看分钟", "点赞", "评论", "关注"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+              <TableBody>{[...r].reverse().map((x) => (
+                <TableRow key={x.date}><TableCell>{x.date}</TableCell><TableCell>{fmt(x.plays)}</TableCell><TableCell>{fmt(x.watchMinutes)}</TableCell><TableCell>{fmt(x.likes)}</TableCell><TableCell>{fmt(x.comments)}</TableCell><TableCell>{fmt(x.follows)}</TableCell></TableRow>
+              ))}</TableBody></Table>
+          </div>
+        </Panel>
+      </div>
+    </main>
+  );
+}
+
+const fields: { k: keyof Omit<DailyRecord, "date">; l: string }[] = [
+  { k: "plays", l: "播放次数" }, { k: "watchMinutes", l: "观看分钟" }, { k: "likes", l: "点赞" }, { k: "comments", l: "评论" },
+  { k: "follows", l: "关注" }, { k: "dau", l: "DAU" }, { k: "newUsers", l: "新增用户" }, { k: "nextDayReturnRate", l: "次日回访率%" },
+];
+
+function ManualForm({ onSubmit }: { onSubmit: (r: DailyRecord) => void }) {
+  const [date, setDate] = useState("2026-12-01");
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const rec = { date } as DailyRecord;
+    for (const f of fields) {
+      const v = Number(fd.get(f.k));
+      if (Number.isNaN(v) || v < 0) { toast.error(`${f.l} 无效`); return; }
+      rec[f.k] = v;
+    }
+    onSubmit(rec);
+  };
+  return (
+    <form onSubmit={submit} className="grid grid-cols-2 gap-3">
+      <div className="col-span-2 space-y-1"><Label htmlFor="date">日期</Label><Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
+      {fields.map((f) => (
+        <div key={f.k} className="space-y-1"><Label htmlFor={f.k}>{f.l}</Label><Input id={f.k} name={f.k} type="number" min={0} step="any" required /></div>
+      ))}
+      <Button type="submit" className="col-span-2">添加数据</Button>
+    </form>
+  );
+}
