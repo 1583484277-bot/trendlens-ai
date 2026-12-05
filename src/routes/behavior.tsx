@@ -11,7 +11,7 @@ import { axisProps, MetricDefinitions, PageHeader, Panel, StatCard, tooltipStyle
 import { useData } from "@/lib/data-store";
 import { downloadText, parseCsv, recordsToCsv } from "@/lib/csv";
 import { buildDemoRecords } from "@/lib/demo-data";
-import { avgWatchPerPlay, fmt, interactionRate, periodChange, sum } from "@/lib/metrics";
+import { avgWatchPerPlay, comprehensiveInteractionRate, fmt, interactionBehaviorRate, periodChange, sum } from "@/lib/metrics";
 import type { DailyRecord, DataIssue, NumKey } from "@/lib/analytics-types";
 
 export const Route = createFileRoute("/behavior")({
@@ -48,7 +48,20 @@ function Behavior() {
   };
 
   const averageWatch = avgWatchPerPlay(r);
-  const interactions = interactionRate(r);
+  const plays = sum(r, "plays"), likes = sum(r, "likes"), comments = sum(r, "comments"), follows = sum(r, "follows");
+  const rateItems = [
+    { label: "综合互动次数率", value: comprehensiveInteractionRate(r), formula: `(点赞 ${fmt(likes)} + 评论 ${fmt(comments)} + 关注 ${fmt(follows)}) ÷ 有效播放 ${fmt(plays)} × 100%` },
+    { label: "点赞率", value: interactionBehaviorRate(r, "likes"), formula: `点赞 ${fmt(likes)} ÷ 有效播放 ${fmt(plays)} × 100%` },
+    { label: "评论率", value: interactionBehaviorRate(r, "comments"), formula: `评论 ${fmt(comments)} ÷ 有效播放 ${fmt(plays)} × 100%` },
+    { label: "关注率", value: interactionBehaviorRate(r, "follows"), formula: `关注 ${fmt(follows)} ÷ 有效播放 ${fmt(plays)} × 100%` },
+  ];
+  const interactionTrend = r.map((x) => ({
+    date: x.date,
+    comprehensive: comprehensiveInteractionRate([x]),
+    like: interactionBehaviorRate([x], "likes"),
+    comment: interactionBehaviorRate([x], "comments"),
+    follow: interactionBehaviorRate([x], "follows"),
+  }));
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 md:px-6">
@@ -69,8 +82,16 @@ function Behavior() {
         <StatCard label="新增关注" value={fmt(sum(r, "follows"))} change={periodChange(r, "follows")} icon={<UserPlus className="size-4" />} />
       </div>
       <div className="rounded-xl border border-border bg-card p-4 text-sm shadow-card">
-        <span className="font-medium">互动率 {interactions === null ? "无法计算（有效播放次数为0）" : interactions.toFixed(2) + "%"}</span>
-        <span className="ml-2 text-muted-foreground">= (点赞 {fmt(sum(r, "likes"))} + 评论 {fmt(sum(r, "comments"))} + 关注 {fmt(sum(r, "follows"))}) ÷ 有效播放 {fmt(sum(r, "plays"))} × 100%</span>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {rateItems.map((item) => (
+            <div key={item.label} className="rounded-lg bg-secondary p-3">
+              <div className="font-medium">{item.label}</div>
+              <div className="mt-1 font-display text-xl font-semibold">{item.value === null ? "无法计算（有效播放次数为0）" : item.value.toFixed(2) + "%"}</div>
+              <div className="mt-1 text-xs text-muted-foreground">= {item.formula}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">以上指标的分子均为行为次数，不是去重用户数，因此可能超过 100%，超过 100% 不应自动判定为错误。它们不是互动用户率；互动用户率需要用户级去重数据，当前日度汇总模板无法计算。</p>
       </div>
       {issues.length > 0 && (
         <Panel title="数据检查提示" desc="以下问题来自最近一次上传文件的实际内容">
@@ -91,14 +112,26 @@ function Behavior() {
             </LineChart></ResponsiveContainer></div>
         </Panel>
         <Panel title="每日互动行为">
-          <div className="h-72"><ResponsiveContainer>
+          <div className="h-64"><ResponsiveContainer>
             <BarChart data={r}><CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="date" tickFormatter={short} {...axisProps} /><YAxis {...axisProps} tickFormatter={(v) => fmt(v)} width={56} />
               <Tooltip {...tooltipStyle} /><Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="likes" name="点赞" stackId="a" fill="var(--chart-1)" />
-              <Bar dataKey="comments" name="评论" stackId="a" fill="var(--chart-3)" />
-              <Bar dataKey="follows" name="关注" stackId="a" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="likes" name="点赞次数" stackId="a" fill="var(--chart-1)" />
+              <Bar dataKey="comments" name="评论次数" stackId="a" fill="var(--chart-3)" />
+              <Bar dataKey="follows" name="关注次数" stackId="a" fill="var(--chart-4)" radius={[4, 4, 0, 0]} />
             </BarChart></ResponsiveContainer></div>
+          <div className="mt-5 border-t border-border pt-4">
+            <h3 className="mb-2 text-sm font-medium">互动次数率趋势（%）</h3>
+            <div className="h-64"><ResponsiveContainer>
+              <LineChart data={interactionTrend}><CartesianGrid stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="date" tickFormatter={short} {...axisProps} /><YAxis {...axisProps} unit="%" domain={[0, "auto"]} width={48} />
+                <Tooltip {...tooltipStyle} formatter={(value) => typeof value === "number" ? `${value.toFixed(2)}%` : value} /><Legend wrapperStyle={{ fontSize: 12 }} />
+                <Line dataKey="comprehensive" name="综合互动次数率" stroke="var(--chart-2)" strokeWidth={2} dot={false} connectNulls={false} />
+                <Line dataKey="like" name="点赞率" stroke="var(--chart-1)" strokeWidth={2} dot={false} connectNulls={false} />
+                <Line dataKey="comment" name="评论率" stroke="var(--chart-3)" strokeWidth={2} dot={false} connectNulls={false} />
+                <Line dataKey="follow" name="关注率" stroke="var(--chart-4)" strokeWidth={2} dot={false} connectNulls={false} />
+              </LineChart></ResponsiveContainer></div>
+          </div>
         </Panel>
       </div>
 
@@ -116,7 +149,7 @@ function Behavior() {
         </Panel>
       </div>
       <Panel title="指标口径与 CSV 字段要求" desc="每行代表一天，日期不得重复。必需字段：date, plays, watchMinutes, likes, comments, follows, dau, newUsers, eligibleUsers, returnedUsers（次日回访率由后两者计算）">
-        <MetricDefinitions keys={["plays", "watchMinutes", "avgWatch", "interaction", "dau", "retention"]} />
+        <MetricDefinitions keys={["plays", "watchMinutes", "avgWatch", "interaction", "likeRate", "commentRate", "followRate", "dau", "retention"]} />
       </Panel>
     </main>
   );

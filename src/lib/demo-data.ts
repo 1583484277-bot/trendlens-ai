@@ -34,10 +34,10 @@ export function buildDemoRecords(days = 30): DailyRecord[] {
 }
 
 export const demoSegments: SegmentStat[] = [
-  { name: "新用户（7日内）", users: 38200, avgWatchMinutes: 14.2, nextDayReturnRate: 28.5, interactionRate: 3.1 },
-  { name: "轻度用户", users: 96500, avgWatchMinutes: 22.8, nextDayReturnRate: 39.7, interactionRate: 4.6 },
-  { name: "中度用户", users: 61300, avgWatchMinutes: 41.5, nextDayReturnRate: 58.2, interactionRate: 6.9 },
-  { name: "重度用户", users: 18700, avgWatchMinutes: 86.3, nextDayReturnRate: 79.4, interactionRate: 11.2 },
+  { name: "新用户（7日内）", users: 38200, avgWatchMinutes: 14.2, nextDayReturnRate: 28.5, comprehensiveInteractionRate: 3.1 },
+  { name: "轻度用户", users: 96500, avgWatchMinutes: 22.8, nextDayReturnRate: 39.7, comprehensiveInteractionRate: 4.6 },
+  { name: "中度用户", users: 61300, avgWatchMinutes: 41.5, nextDayReturnRate: 58.2, comprehensiveInteractionRate: 6.9 },
+  { name: "重度用户", users: 18700, avgWatchMinutes: 86.3, nextDayReturnRate: 79.4, comprehensiveInteractionRate: 11.2 },
 ];
 
 export function buildDemoDataset(): Dataset {

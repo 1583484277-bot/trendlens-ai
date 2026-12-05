@@ -4,7 +4,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { DataSourceBadge, tooltipStyle } from "@/components/analytics-ui";
 import { useData } from "@/lib/data-store";
-import { avg, fmt, interactionRate, pct, retentionRate } from "@/lib/metrics";
+import { avg, comprehensiveInteractionRate, fmt, pct, retentionRate } from "@/lib/metrics";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -30,7 +30,7 @@ const features = [
 function Home() {
   const { dataset } = useData();
   const r = dataset.records;
-  const interactions = interactionRate(r);
+  const interactions = comprehensiveInteractionRate(r);
   return (
     <main>
       <section className="relative overflow-hidden bg-gradient-soft">
@@ -49,7 +49,7 @@ function Home() {
             <div className="mt-4 grid grid-cols-3 gap-3 text-center">
               <Mini label="日均 DAU" v={fmt(avg(r, "dau"))} />
               <Mini label="次日回访" v={pct(retentionRate(r))} />
-              <Mini label="互动率" v={interactions === null ? "无法计算（播放次数为0）" : interactions.toFixed(2) + "%"} />
+              <Mini label="综合互动次数率" v={interactions === null ? "无法计算（播放次数为0）" : interactions.toFixed(2) + "%"} />
             </div>
             <div className="mt-4 h-44">
               <ResponsiveContainer>

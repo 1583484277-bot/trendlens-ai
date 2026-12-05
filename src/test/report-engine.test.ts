@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildDemoDataset } from "@/lib/demo-data";
 import { parseCsv, recordsToCsv } from "@/lib/csv";
 import { buildRuleReport } from "@/lib/report-engine";
-import { avgWatchPerPlay, interactionRate, pct, retentionRate } from "@/lib/metrics";
+import { avgWatchPerPlay, comprehensiveInteractionRate, interactionBehaviorRate, pct, retentionRate } from "@/lib/metrics";
 import type { Dataset } from "@/lib/analytics-types";
 
 const H = "date,plays,watchMinutes,likes,comments,follows,dau,newUsers,eligibleUsers,returnedUsers";
@@ -56,6 +56,29 @@ describe("csv import", () => {
     expect(zero.issues.some((i) => i.message.includes("空值"))).toBe(false);
   });
 
+  it("allows interaction counts above plays without treating 100% as an error", () => {
+    const { records, issues } = parseCsv(`${H}\n2026-01-01,100,50,100,30,20,40,4,40,10`);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.likes).toBe(100);
+    expect(issues.some((i) => i.message.includes("检查数据口径"))).toBe(false);
+  });
+
+  it("does not warn at exactly twice the plays", () => {
+    const { records, issues } = parseCsv(`${H}\n2026-01-01,100,50,150,40,10,40,4,40,10`);
+    expect(records).toHaveLength(1);
+    expect(issues.some((i) => i.message.includes("检查数据口径"))).toBe(false);
+  });
+
+  it("warns above twice the plays but keeps the uploaded record", () => {
+    const { records, issues } = parseCsv(`${H}\n2026-01-01,100,50,150,40,11,40,4,40,10`);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.likes).toBe(150);
+    const warning = issues.find((i) => i.message.includes("超过 2 倍"));
+    expect(warning?.level).toBe("warning");
+    expect(warning?.message).toContain("检查数据口径、统计周期和数据重复问题");
+    expect(warning?.message).toContain("数据已保留");
+  });
+
   it("rejects returned users above eligible users", () => {
     const result = parseCsv(`${H}\n2026-01-01,100,50,5,2,1,40,4,10,20`);
     expect(result.records).toHaveLength(0);
@@ -79,9 +102,24 @@ describe("csv import", () => {
 });
 
 describe("metrics", () => {
-  it("calculates interaction rate from interactions and plays", () => {
+  it("calculates comprehensive interaction count rate", () => {
     const { records } = parseCsv(`${H}\n2026-01-01,1000,50,30,15,5,40,4,40,10`);
-    expect(interactionRate(records)).toBeCloseTo(5);
+    expect(comprehensiveInteractionRate(records)).toBeCloseTo(5);
+  });
+
+  it("calculates like rate from like count and plays", () => {
+    const { records } = parseCsv(`${H}\n2026-01-01,1000,50,30,15,5,40,4,40,10`);
+    expect(interactionBehaviorRate(records, "likes")).toBeCloseTo(3);
+  });
+
+  it("calculates comment rate from comment count and plays", () => {
+    const { records } = parseCsv(`${H}\n2026-01-01,1000,50,30,15,5,40,4,40,10`);
+    expect(interactionBehaviorRate(records, "comments")).toBeCloseTo(1.5);
+  });
+
+  it("calculates follow rate from follow count and plays", () => {
+    const { records } = parseCsv(`${H}\n2026-01-01,1000,50,30,15,5,40,4,40,10`);
+    expect(interactionBehaviorRate(records, "follows")).toBeCloseTo(0.5);
   });
 
   it("weights next-day return rate by eligible users", () => {
@@ -93,17 +131,26 @@ describe("metrics", () => {
   it("keeps real zero watch and interaction rates", () => {
     const { records } = parseCsv(`${H}\n2026-01-01,100,0,0,0,0,40,4,40,10`);
     expect(avgWatchPerPlay(records)).toBe(0);
-    expect(interactionRate(records)).toBe(0);
+    expect(comprehensiveInteractionRate(records)).toBe(0);
   });
 
   it("marks watch and interaction rates uncomputable when plays are zero", () => {
     const { records } = parseCsv(`${H}\n2026-01-01,0,0,0,0,0,0,0,0,0`);
     expect(avgWatchPerPlay(records)).toBeNull();
-    expect(interactionRate(records)).toBeNull();
+    expect(comprehensiveInteractionRate(records)).toBeNull();
   });
 });
 
 describe("report", () => {
+  it("includes all four interaction count rates with their calculated values", () => {
+    const { records } = parseCsv(`${H}\n2026-01-01,1000,50,30,15,5,40,4,40,10`);
+    const rep = buildRuleReport(uploadDataset(records));
+    expect(rep.facts.some((f) => f.title === "综合互动次数率 5.00%")).toBe(true);
+    expect(rep.facts.some((f) => f.title === "点赞率 3.00%")).toBe(true);
+    expect(rep.facts.some((f) => f.title === "评论率 1.50%")).toBe(true);
+    expect(rep.facts.some((f) => f.title === "关注率 0.50%")).toBe(true);
+  });
+
   it("makes no trend conclusions with fewer than 14 days", () => {
     const csvRows = recordsToCsv(buildDemoDataset().records.slice(0, 5)).split("\n").slice(1).join("\n");
     const { records } = parseCsv(`${H}\n${csvRows}`);
@@ -131,8 +178,8 @@ describe("report", () => {
   it("does not turn zero plays into zero watch or interaction rates", () => {
     const { records } = parseCsv(`${H}\n2026-01-01,0,0,0,0,0,0,0,10,2`);
     const rep = buildRuleReport(uploadDataset(records));
-    expect(rep.facts.some((f) => f.title.startsWith("平均观看时长") || f.title.startsWith("互动率"))).toBe(false);
+    expect(rep.facts.some((f) => f.title.startsWith("平均观看时长") || f.title.startsWith("综合互动次数率"))).toBe(false);
     expect(rep.limitations.some((l) => l.includes("平均观看时长无法计算"))).toBe(true);
-    expect(rep.limitations.some((l) => l.includes("互动率无法计算"))).toBe(true);
+    expect(rep.limitations.some((l) => l.includes("综合互动次数率、点赞率、评论率和关注率均无法计算"))).toBe(true);
   });
 });

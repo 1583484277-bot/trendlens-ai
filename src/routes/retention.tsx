@@ -57,9 +57,9 @@ function Retention() {
             </BarChart></ResponsiveContainer></div>
         </Panel>
         <Panel title="用户群体差异明细" desc="用户分层为演示示例">
-          <Table><TableHeader><TableRow>{["群体", "用户数", "人均观看(分)", "次日回访", "互动率"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+          <Table><TableHeader><TableRow>{["群体", "用户数", "人均观看(分)", "次日回访", "综合互动次数率"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{seg.map((s) => (
-              <TableRow key={s.name}><TableCell className="font-medium">{s.name}</TableCell><TableCell>{fmt(s.users)}</TableCell><TableCell>{s.avgWatchMinutes}</TableCell><TableCell>{s.nextDayReturnRate}%</TableCell><TableCell>{s.interactionRate}%</TableCell></TableRow>
+              <TableRow key={s.name}><TableCell className="font-medium">{s.name}</TableCell><TableCell>{fmt(s.users)}</TableCell><TableCell>{s.avgWatchMinutes}</TableCell><TableCell>{s.nextDayReturnRate}%</TableCell><TableCell>{s.comprehensiveInteractionRate}%</TableCell></TableRow>
             ))}</TableBody></Table>
         </Panel>
       </div>

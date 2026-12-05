@@ -1,5 +1,5 @@
 import type { AnalysisReport, Dataset, ReportGenerator, ReportItem } from "./analytics-types";
-import { avg, avgWatchPerPlay, dateRange, fmt, interactionRate, pct, retentionRate, sum } from "./metrics";
+import { avg, avgWatchPerPlay, comprehensiveInteractionRate, dateRange, fmt, interactionBehaviorRate, pct, retentionRate, sum } from "./metrics";
 
 const MIN_TREND_DAYS = 14;
 const MIN_WEEK_DAYS = 4;
@@ -25,12 +25,20 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
   // —— 数据事实：汇总指标 ——
   const plays = sum(r, "plays"), wm = sum(r, "watchMinutes");
   const likes = sum(r, "likes"), comments = sum(r, "comments"), follows = sum(r, "follows");
-  const ir = interactionRate(r), wpp = avgWatchPerPlay(r);
+  const ir = comprehensiveInteractionRate(r), wpp = avgWatchPerPlay(r);
   facts.push({ title: `日均 DAU ${fmt(avg(r, "dau"))}`, detail: "每日 DAU 的算术平均。", evidence: `Σ DAU ${fmt(sum(r, "dau"))} ÷ ${n} 天` });
   if (wpp === null) limitations.push("有效播放次数为 0，平均观看时长无法计算；这不代表平均观看时长为 0。");
   else facts.push({ title: `平均观看时长 ${wpp.toFixed(2)} 分钟/次`, detail: "按周期汇总值计算。", evidence: `总观看时长 ${fmt(wm)} 分钟 ÷ 有效播放 ${fmt(plays)} 次` });
-  if (ir === null) limitations.push("有效播放次数为 0，互动率无法计算；这不代表互动率为 0%。");
-  else facts.push({ title: `互动率 ${ir.toFixed(2)}%`, detail: "分子含点赞、评论、关注；分母为有效播放次数。", evidence: `(${fmt(likes)} + ${fmt(comments)} + ${fmt(follows)}) ÷ ${fmt(plays)}` });
+  const interactionMetrics = [
+    { name: "综合互动次数率", value: ir, numerator: `(${fmt(likes)} + ${fmt(comments)} + ${fmt(follows)})` },
+    { name: "点赞率", value: interactionBehaviorRate(r, "likes"), numerator: fmt(likes) },
+    { name: "评论率", value: interactionBehaviorRate(r, "comments"), numerator: fmt(comments) },
+    { name: "关注率", value: interactionBehaviorRate(r, "follows"), numerator: fmt(follows) },
+  ];
+  if (plays === 0) limitations.push("有效播放次数为 0，综合互动次数率、点赞率、评论率和关注率均无法计算；这不代表这些指标为 0%。");
+  else interactionMetrics.forEach(({ name, value, numerator }) => {
+    if (value !== null) facts.push({ title: `${name} ${value.toFixed(2)}%`, detail: "分子为行为次数而非去重用户数，分母为有效播放次数；结果允许超过 100%。", evidence: `${numerator} ÷ ${fmt(plays)} × 100%` });
+  });
   const ret = retentionRate(r);
   const elig = sum(r, "eligibleUsers"), back = sum(r, "returnedUsers");
   if (ret === null) limitations.push("符合条件用户数合计为 0，次日回访率无法计算（样本数为0），未生成任何留存率数值或留存趋势结论；这不代表次日回访率为 0%。");

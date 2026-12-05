@@ -10,6 +10,7 @@ export function recordsToCsv(rows: DailyRecord[]): string {
   return [CSV_HEADERS.join(","), ...rows.map((r) => CSV_HEADERS.map((h) => r[h]).join(","))].join("\n");
 }
 
+const INTERACTION_REVIEW_MULTIPLIER = 2;
 const MAX_LISTED = 5;
 const list = (xs: string[]) => xs.slice(0, MAX_LISTED).join("、") + (xs.length > MAX_LISTED ? ` 等 ${xs.length} 处` : "");
 
@@ -59,7 +60,8 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
     if (rec.returnedUsers > rec.eligibleUsers) { badRet.push(`第 ${row} 行`); return; }
     if (rec.eligibleUsers > rec.dau) anomalies.push(`${date} 符合条件用户数大于 DAU`);
     if (rec.newUsers > rec.dau) anomalies.push(`${date} 新增用户大于 DAU`);
-    if (rec.likes + rec.comments + rec.follows > rec.plays) anomalies.push(`${date} 互动总数大于播放次数`);
+    const interactionCount = rec.likes + rec.comments + rec.follows;
+    if (interactionCount > rec.plays * INTERACTION_REVIEW_MULTIPLIER) anomalies.push(`${date} 综合互动次数 ${interactionCount}，有效播放次数 ${rec.plays}，超过 ${INTERACTION_REVIEW_MULTIPLIER} 倍；请检查数据口径、统计周期和数据重复问题（数据已保留，超过 100% 本身不代表错误）`);
     if (rec.plays > 0 && rec.watchMinutes / rec.plays > 30) anomalies.push(`${date} 单次观看超过 30 分钟`);
     if (rec.dau === 0 && rec.plays > 0) anomalies.push(`${date} DAU 为 0 但有播放`);
     validRecords.push(rec);

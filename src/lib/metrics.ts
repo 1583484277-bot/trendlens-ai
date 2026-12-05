@@ -14,8 +14,14 @@ export function avgWatchPerPlay(rows: DailyRecord[]): number | null {
   const p = sum(rows, "plays");
   return p > 0 ? sum(rows, "watchMinutes") / p : null;
 }
-/** 有效播放为 0 时无法计算；互动量的真实 0 值仍返回 0%。 */
-export function interactionRate(rows: DailyRecord[]): number | null {
+export type InteractionBehaviorKey = "likes" | "comments" | "follows";
+/** 单项互动行为次数率；分子是行为次数而非去重用户数，因此允许超过 100%。 */
+export function interactionBehaviorRate(rows: DailyRecord[], key: InteractionBehaviorKey): number | null {
+  const p = sum(rows, "plays");
+  return p > 0 ? (sum(rows, key) / p) * 100 : null;
+}
+/** 综合互动次数率 = (点赞次数 + 评论次数 + 关注次数) ÷ 有效播放次数 × 100%。 */
+export function comprehensiveInteractionRate(rows: DailyRecord[]): number | null {
   const p = sum(rows, "plays");
   return p > 0 ? ((sum(rows, "likes") + sum(rows, "comments") + sum(rows, "follows")) / p) * 100 : null;
 }
