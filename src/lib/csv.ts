@@ -1,34 +1,70 @@
-import type { DailyRecord } from "./analytics-types";
+import type { DailyRecord, DataIssue, NumKey } from "./analytics-types";
 
-export const CSV_HEADERS = ["date","plays","watchMinutes","likes","comments","follows","dau","newUsers","nextDayReturnRate"] as const;
+export const CSV_HEADERS = ["date","plays","watchMinutes","likes","comments","follows","dau","newUsers","eligibleUsers","returnedUsers"] as const;
+export const HEADER_LABELS: Record<(typeof CSV_HEADERS)[number], string> = {
+  date: "日期", plays: "观看次数", watchMinutes: "总观看时长(分钟)", likes: "点赞", comments: "评论", follows: "新增关注",
+  dau: "DAU", newUsers: "新增用户", eligibleUsers: "次日回访符合条件用户数", returnedUsers: "次日再次活跃用户数",
+};
 
 export function recordsToCsv(rows: DailyRecord[]): string {
   return [CSV_HEADERS.join(","), ...rows.map((r) => CSV_HEADERS.map((h) => r[h]).join(","))].join("\n");
 }
 
-export function parseCsv(text: string): { records: DailyRecord[]; errors: string[] } {
-  const lines = text.trim().split(/\r?\n/).filter(Boolean);
-  const errors: string[] = [];
-  if (lines.length < 2) return { records: [], errors: ["文件至少需要表头和一行数据"] };
-  const head = (lines[0] ?? "").split(",").map((s) => s.trim());
+const MAX_LISTED = 5;
+const list = (xs: string[]) => xs.slice(0, MAX_LISTED).join("、") + (xs.length > MAX_LISTED ? ` 等 ${xs.length} 处` : "");
+
+/** 读取文件真实内容并校验；只返回通过校验的行，不填充任何模拟值。 */
+export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIssue[] } {
+  const issues: DataIssue[] = [];
+  const lines = text.replace(/^\ufeff/, "").split(/\r?\n/).filter((l) => l.trim() !== "");
+  if (lines.length < 2) return { records: [], issues: [{ level: "error", message: "文件至少需要表头和一行数据" }] };
+  const split = (l: string) => l.split(",").map((s) => s.trim().replace(/^"(.*)"$/, "$1").trim());
+  const head = split(lines[0]!);
   const missing = CSV_HEADERS.filter((h) => !head.includes(h));
-  if (missing.length) return { records: [], errors: [`缺少列：${missing.join(", ")}`] };
-  const records: DailyRecord[] = [];
+  if (missing.length) {
+    return { records: [], issues: [{ level: "error", message: `缺少必需字段：${missing.map((m) => `${m}（${HEADER_LABELS[m]}）`).join("、")}` }] };
+  }
+  const empty: string[] = [], invalid: string[] = [], badDate: string[] = [], badRet: string[] = [];
+  const anomalies: string[] = [];
+  const byDate = new Map<string, DailyRecord>();
+  const dup: string[] = [];
+
   lines.slice(1).forEach((line, i) => {
-    const cells = line.split(",").map((s) => s.trim());
+    const row = i + 2;
+    const cells = split(line);
     const get = (k: string) => cells[head.indexOf(k)] ?? "";
+    const blanks = CSV_HEADERS.filter((h) => get(h) === "");
+    if (blanks.length) { empty.push(`第 ${row} 行（${blanks.join(",")}）`); return; }
     const date = get("date");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { errors.push(`第 ${i + 2} 行日期格式错误`); return; }
-    const num = (k: string) => Number(get(k));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) { badDate.push(`第 ${row} 行`); return; }
+    const nums = Object.fromEntries(CSV_HEADERS.slice(1).map((h) => [h, Number(get(h))])) as Record<NumKey, number>;
+    const bad = Object.entries(nums).filter(([, v]) => !Number.isFinite(v) || v < 0).map(([k]) => k);
+    if (bad.length) { invalid.push(`第 ${row} 行（${bad.join(",")}）`); return; }
     const rec: DailyRecord = {
-      date, plays: num("plays"), watchMinutes: num("watchMinutes"), likes: num("likes"), comments: num("comments"),
-      follows: num("follows"), dau: num("dau"), newUsers: num("newUsers"), nextDayReturnRate: num("nextDayReturnRate"),
+      date, plays: nums.plays, watchMinutes: nums.watchMinutes, likes: nums.likes, comments: nums.comments, follows: nums.follows,
+      dau: nums.dau, newUsers: nums.newUsers, eligibleUsers: nums.eligibleUsers, returnedUsers: nums.returnedUsers,
+      nextDayReturnRate: nums.eligibleUsers > 0 ? +((nums.returnedUsers / nums.eligibleUsers) * 100).toFixed(2) : null,
     };
-    if (Object.values(rec).some((v) => typeof v === "number" && (Number.isNaN(v) || v < 0))) { errors.push(`第 ${i + 2} 行存在无效数字`); return; }
-    records.push(rec);
+    if (rec.returnedUsers > rec.eligibleUsers) { badRet.push(`第 ${row} 行`); return; }
+    if (rec.eligibleUsers > rec.dau) anomalies.push(`${date} 符合条件用户数大于 DAU`);
+    if (rec.newUsers > rec.dau) anomalies.push(`${date} 新增用户大于 DAU`);
+    if (rec.likes + rec.comments + rec.follows > rec.plays) anomalies.push(`${date} 互动总数大于播放次数`);
+    if (rec.plays > 0 && rec.watchMinutes / rec.plays > 30) anomalies.push(`${date} 单次观看超过 30 分钟`);
+    if (rec.dau === 0 && rec.plays > 0) anomalies.push(`${date} DAU 为 0 但有播放`);
+    if (byDate.has(date)) dup.push(date);
+    byDate.set(date, rec);
   });
-  records.sort((a, b) => a.date.localeCompare(b.date));
-  return { records, errors };
+
+  if (empty.length) issues.push({ level: "error", message: `存在空值，已跳过：${list(empty)}` });
+  if (badDate.length) issues.push({ level: "error", message: `日期格式应为 YYYY-MM-DD，已跳过：${list(badDate)}` });
+  if (invalid.length) issues.push({ level: "error", message: `存在非数字或负数，已跳过：${list(invalid)}` });
+  if (badRet.length) issues.push({ level: "error", message: `次日再次活跃用户数大于符合条件用户数，已跳过：${list(badRet)}` });
+  if (dup.length) issues.push({ level: "warning", message: `存在重复日期，已保留最后一条：${list([...new Set(dup)])}` });
+  if (anomalies.length) issues.push({ level: "warning", message: `疑似异常数据（已保留，请核对）：${list(anomalies)}` });
+  const records = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const nullRet = records.filter((r) => r.nextDayReturnRate === null).length;
+  if (nullRet) issues.push({ level: "warning", message: `${nullRet} 天符合条件用户数为 0，这些日期不计算次日回访率` });
+  return { records, issues };
 }
 
 export function downloadText(filename: string, content: string, type = "text/plain") {

@@ -23,8 +23,13 @@ export function buildDemoRecords(days = 30): DailyRecord[] {
       comments: Math.round(plays * (0.006 + r() * 0.002)),
       follows: Math.round(plays * (0.0025 + r() * 0.001)),
       newUsers: Math.round(dau * (0.08 + r() * 0.03)),
-      nextDayReturnRate: +(41 + r() * 4 - (i > 20 ? (i - 20) * 0.5 : 0)).toFixed(1),
     };
+  }).map((rec, i, arr) => {
+    // 最后一天没有次日数据，不可观察
+    const eligibleUsers = i === arr.length - 1 ? 0 : Math.round(rec.dau * 0.97);
+    const rate = 0.41 + r() * 0.04 - (i > 20 ? (i - 20) * 0.005 : 0);
+    const returnedUsers = Math.round(eligibleUsers * rate);
+    return { ...rec, eligibleUsers, returnedUsers, nextDayReturnRate: eligibleUsers ? +((returnedUsers / eligibleUsers) * 100).toFixed(2) : null };
   });
 }
 
@@ -36,7 +41,7 @@ export const demoSegments: SegmentStat[] = [
 ];
 
 export function buildDemoDataset(): Dataset {
-  return { records: buildDemoRecords(), segments: demoSegments, isDemo: true, sourceLabel: "演示数据（模拟生成，非真实平台数据）" };
+  return { records: buildDemoRecords(), segments: demoSegments, kind: "demo", isDemo: true, sourceLabel: "演示数据（程序模拟生成，非任何真实平台经营数据）", issues: [] };
 }
 
 export const demoDataSource: AnalyticsDataSource = {

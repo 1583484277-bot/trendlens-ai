@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Clock, Download, Heart, MessageCircle, Play, RotateCcw, Upload, UserPlus } from "lucide-react";
+import { AlertCircle, AlertTriangle, Clock, Download, Heart, MessageCircle, Play, RotateCcw, Upload, UserPlus } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { axisProps, PageHeader, Panel, StatCard, tooltipStyle } from "@/components/analytics-ui";
+import { axisProps, MetricDefinitions, PageHeader, Panel, StatCard, tooltipStyle } from "@/components/analytics-ui";
 import { useData } from "@/lib/data-store";
 import { downloadText, parseCsv, recordsToCsv } from "@/lib/csv";
 import { buildDemoRecords } from "@/lib/demo-data";
-import { avgWatchPerPlay, fmt, periodChange, sum } from "@/lib/metrics";
-import type { DailyRecord } from "@/lib/analytics-types";
+import { avgWatchPerPlay, fmt, interactionRate, periodChange, sum } from "@/lib/metrics";
+import type { DailyRecord, DataIssue, NumKey } from "@/lib/analytics-types";
 
 export const Route = createFileRoute("/behavior")({
   head: () => ({
@@ -34,13 +34,16 @@ function Behavior() {
   const { dataset, importRecords, addRecord, resetDemo } = useData();
   const r = dataset.records;
   const fileRef = useRef<HTMLInputElement>(null);
+  const [lastIssues, setLastIssues] = useState<DataIssue[]>([]);
+  const issues = dataset.kind === "upload" ? dataset.issues : lastIssues;
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    const { records, errors } = parseCsv(await f.text());
-    if (!records.length) { toast.error("导入失败", { description: errors[0] }); return; }
-    importRecords(records, `导入数据：${f.name}`);
-    toast.success(`已导入 ${records.length} 行数据`, errors.length ? { description: `跳过 ${errors.length} 行无效数据` } : undefined);
+    const { records, issues } = parseCsv(await f.text());
+    setLastIssues(issues);
+    if (!records.length) { toast.error("导入失败，未读取到有效数据", { description: issues[0]?.message }); return; }
+    importRecords(records, f.name, issues);
+    toast.success(`已读取 ${f.name}，有效记录 ${records.length} 条`, issues.length ? { description: `有 ${issues.length} 类数据问题，请查看提示` } : undefined);
   };
 
   return (
@@ -50,17 +53,28 @@ function Behavior() {
           <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
           <Button onClick={() => fileRef.current?.click()}><Upload />导入 CSV</Button>
           <Button variant="outline" onClick={() => downloadText("trendlens-模板.csv", recordsToCsv(buildDemoRecords(3)), "text/csv")}><Download />下载模板</Button>
-          <Button variant="ghost" onClick={() => { resetDemo(); toast("已恢复演示数据"); }}><RotateCcw />恢复演示数据</Button>
+          <Button variant="ghost" onClick={() => { resetDemo(); setLastIssues([]); toast("已切换为演示数据"); }}><RotateCcw />恢复演示数据</Button>
         </>} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-        <StatCard label="播放次数" value={fmt(sum(r, "plays"))} change={periodChange(r, "plays")} icon={<Play className="size-4" />} />
-        <StatCard label="观看时长(分钟)" value={fmt(sum(r, "watchMinutes"))} change={periodChange(r, "watchMinutes")} icon={<Clock className="size-4" />} />
-        <StatCard label="单次观看" value={avgWatchPerPlay(r).toFixed(2) + " 分"} icon={<Clock className="size-4" />} />
+        <StatCard label="观看次数" metric="plays" value={fmt(sum(r, "plays"))} change={periodChange(r, "plays")} icon={<Play className="size-4" />} />
+        <StatCard label="总观看时长(分钟)" metric="watchMinutes" value={fmt(sum(r, "watchMinutes"))} change={periodChange(r, "watchMinutes")} icon={<Clock className="size-4" />} />
+        <StatCard label="平均观看时长" metric="avgWatch" value={avgWatchPerPlay(r).toFixed(2) + " 分"} icon={<Clock className="size-4" />} />
         <StatCard label="点赞" value={fmt(sum(r, "likes"))} change={periodChange(r, "likes")} icon={<Heart className="size-4" />} />
         <StatCard label="评论" value={fmt(sum(r, "comments"))} change={periodChange(r, "comments")} icon={<MessageCircle className="size-4" />} />
         <StatCard label="新增关注" value={fmt(sum(r, "follows"))} change={periodChange(r, "follows")} icon={<UserPlus className="size-4" />} />
       </div>
+      <div className="rounded-xl border border-border bg-card p-4 text-sm shadow-card">
+        <span className="font-medium">互动率 {interactionRate(r).toFixed(2)}%</span>
+        <span className="ml-2 text-muted-foreground">= (点赞 {fmt(sum(r, "likes"))} + 评论 {fmt(sum(r, "comments"))} + 关注 {fmt(sum(r, "follows"))}) ÷ 有效播放 {fmt(sum(r, "plays"))} × 100%</span>
+      </div>
+      {issues.length > 0 && (
+        <Panel title="数据检查提示" desc="以下问题来自最近一次上传文件的实际内容">
+          <ul className="space-y-2 text-sm">{issues.map((i) => (
+            <li key={i.message} className="flex gap-2">{i.level === "error" ? <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />}{i.message}</li>
+          ))}</ul>
+        </Panel>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="播放次数与观看时长趋势">
@@ -97,13 +111,16 @@ function Behavior() {
           </div>
         </Panel>
       </div>
+      <Panel title="指标口径与 CSV 字段要求" desc="必需字段：date, plays, watchMinutes, likes, comments, follows, dau, newUsers, eligibleUsers, returnedUsers（次日回访率由后两者计算）">
+        <MetricDefinitions keys={["plays", "watchMinutes", "avgWatch", "interaction", "dau", "retention"]} />
+      </Panel>
     </main>
   );
 }
 
-const fields: { k: keyof Omit<DailyRecord, "date">; l: string }[] = [
+const fields: { k: NumKey; l: string }[] = [
   { k: "plays", l: "播放次数" }, { k: "watchMinutes", l: "观看分钟" }, { k: "likes", l: "点赞" }, { k: "comments", l: "评论" },
-  { k: "follows", l: "关注" }, { k: "dau", l: "DAU" }, { k: "newUsers", l: "新增用户" }, { k: "nextDayReturnRate", l: "次日回访率%" },
+  { k: "follows", l: "关注" }, { k: "dau", l: "DAU" }, { k: "newUsers", l: "新增用户" }, { k: "eligibleUsers", l: "符合条件用户数" }, { k: "returnedUsers", l: "次日再次活跃数" },
 ];
 
 function ManualForm({ onSubmit }: { onSubmit: (r: DailyRecord) => void }) {
@@ -117,6 +134,8 @@ function ManualForm({ onSubmit }: { onSubmit: (r: DailyRecord) => void }) {
       if (Number.isNaN(v) || v < 0) { toast.error(`${f.l} 无效`); return; }
       rec[f.k] = v;
     }
+    if (rec.returnedUsers > rec.eligibleUsers) { toast.error("次日再次活跃数不能大于符合条件用户数"); return; }
+    rec.nextDayReturnRate = rec.eligibleUsers > 0 ? +((rec.returnedUsers / rec.eligibleUsers) * 100).toFixed(2) : null;
     onSubmit(rec);
   };
   return (

@@ -4,7 +4,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { DataSourceBadge, tooltipStyle } from "@/components/analytics-ui";
 import { useData } from "@/lib/data-store";
-import { avg, fmt, interactionRate } from "@/lib/metrics";
+import { avg, fmt, interactionRate, pct, retentionRate } from "@/lib/metrics";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -44,10 +44,10 @@ function Home() {
             </div>
           </div>
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-            <div className="flex items-center justify-between"><span className="text-sm font-medium">近 30 日 DAU 走势</span><DataSourceBadge /></div>
+            <div className="flex items-center justify-between"><span className="text-sm font-medium">DAU 走势</span><DataSourceBadge /></div>
             <div className="mt-4 grid grid-cols-3 gap-3 text-center">
               <Mini label="日均 DAU" v={fmt(avg(r, "dau"))} />
-              <Mini label="次日回访" v={avg(r, "nextDayReturnRate").toFixed(1) + "%"} />
+              <Mini label="次日回访" v={pct(retentionRate(r))} />
               <Mini label="互动率" v={interactionRate(r).toFixed(2) + "%"} />
             </div>
             <div className="mt-4 h-44">
