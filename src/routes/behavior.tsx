@@ -35,16 +35,20 @@ function Behavior() {
   const r = dataset.records;
   const fileRef = useRef<HTMLInputElement>(null);
   const [lastIssues, setLastIssues] = useState<DataIssue[]>([]);
-  const issues = dataset.kind === "upload" ? dataset.issues : lastIssues;
+  // 始终展示最近一次导入结果；重复日期导致导入取消时也不能被旧数据提示遮住。
+  const issues = lastIssues;
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     const { records, issues } = parseCsv(await f.text());
     setLastIssues(issues);
-    if (!records.length) { toast.error("导入失败，未读取到有效数据", { description: issues[0]?.message }); return; }
+    if (!records.length) { toast.error("导入失败，当前分析数据未更改", { description: issues[0]?.message }); return; }
     importRecords(records, f.name, issues);
     toast.success(`已读取 ${f.name}，有效记录 ${records.length} 条`, issues.length ? { description: `有 ${issues.length} 类数据问题，请查看提示` } : undefined);
   };
+
+  const averageWatch = avgWatchPerPlay(r);
+  const interactions = interactionRate(r);
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 md:px-6">
@@ -59,13 +63,13 @@ function Behavior() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <StatCard label="观看次数" metric="plays" value={fmt(sum(r, "plays"))} change={periodChange(r, "plays")} icon={<Play className="size-4" />} />
         <StatCard label="总观看时长(分钟)" metric="watchMinutes" value={fmt(sum(r, "watchMinutes"))} change={periodChange(r, "watchMinutes")} icon={<Clock className="size-4" />} />
-        <StatCard label="平均观看时长" metric="avgWatch" value={avgWatchPerPlay(r).toFixed(2) + " 分"} icon={<Clock className="size-4" />} />
+        <StatCard label="平均观看时长" metric="avgWatch" value={averageWatch === null ? "无法计算" : averageWatch.toFixed(2) + " 分"} {...(averageWatch === null ? { sub: "有效播放次数为0，不代表观看时长为0" } : {})} icon={<Clock className="size-4" />} />
         <StatCard label="点赞" value={fmt(sum(r, "likes"))} change={periodChange(r, "likes")} icon={<Heart className="size-4" />} />
         <StatCard label="评论" value={fmt(sum(r, "comments"))} change={periodChange(r, "comments")} icon={<MessageCircle className="size-4" />} />
         <StatCard label="新增关注" value={fmt(sum(r, "follows"))} change={periodChange(r, "follows")} icon={<UserPlus className="size-4" />} />
       </div>
       <div className="rounded-xl border border-border bg-card p-4 text-sm shadow-card">
-        <span className="font-medium">互动率 {interactionRate(r).toFixed(2)}%</span>
+        <span className="font-medium">互动率 {interactions === null ? "无法计算（有效播放次数为0）" : interactions.toFixed(2) + "%"}</span>
         <span className="ml-2 text-muted-foreground">= (点赞 {fmt(sum(r, "likes"))} + 评论 {fmt(sum(r, "comments"))} + 关注 {fmt(sum(r, "follows"))}) ÷ 有效播放 {fmt(sum(r, "plays"))} × 100%</span>
       </div>
       {issues.length > 0 && (
@@ -111,7 +115,7 @@ function Behavior() {
           </div>
         </Panel>
       </div>
-      <Panel title="指标口径与 CSV 字段要求" desc="必需字段：date, plays, watchMinutes, likes, comments, follows, dau, newUsers, eligibleUsers, returnedUsers（次日回访率由后两者计算）">
+      <Panel title="指标口径与 CSV 字段要求" desc="每行代表一天，日期不得重复。必需字段：date, plays, watchMinutes, likes, comments, follows, dau, newUsers, eligibleUsers, returnedUsers（次日回访率由后两者计算）">
         <MetricDefinitions keys={["plays", "watchMinutes", "avgWatch", "interaction", "dau", "retention"]} />
       </Panel>
     </main>

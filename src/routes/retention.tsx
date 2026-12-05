@@ -68,7 +68,7 @@ function Retention() {
         <div className="max-h-80 overflow-auto">
           <Table><TableHeader><TableRow>{["统计日期", "DAU", "符合条件用户数", "次日再次活跃用户数", "次日回访率"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{[...r].reverse().map((x) => (
-              <TableRow key={x.date}><TableCell>{x.date}</TableCell><TableCell>{fmt(x.dau)}</TableCell><TableCell>{fmt(x.eligibleUsers)}</TableCell><TableCell>{fmt(x.returnedUsers)}</TableCell><TableCell>{x.nextDayReturnRate === null ? "不可计算" : x.nextDayReturnRate.toFixed(1) + "%"}</TableCell></TableRow>
+              <TableRow key={x.date}><TableCell>{x.date}</TableCell><TableCell>{fmt(x.dau)}</TableCell><TableCell>{fmt(x.eligibleUsers)}</TableCell><TableCell>{fmt(x.returnedUsers)}</TableCell><TableCell>{x.nextDayReturnRate === null ? "无法计算（样本数为0）" : x.nextDayReturnRate.toFixed(1) + "%"}</TableCell></TableRow>
             ))}</TableBody></Table>
         </div>
       </Panel>

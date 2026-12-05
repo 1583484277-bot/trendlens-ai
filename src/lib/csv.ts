@@ -24,10 +24,21 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
   if (missing.length) {
     return { records: [], issues: [{ level: "error", message: `缺少必需字段：${missing.map((m) => `${m}（${HEADER_LABELS[m]}）`).join("、")}` }] };
   }
+  // 日度汇总模板要求一天一行。重复日期不能自动覆盖或求和，否则指标口径不明确。
+  const dateRows = new Map<string, number[]>();
+  lines.slice(1).forEach((line, i) => {
+    const date = split(line)[head.indexOf("date")] ?? "";
+    if (date) dateRows.set(date, [...(dateRows.get(date) ?? []), i + 2]);
+  });
+  const duplicateDates = [...dateRows.entries()].filter(([, rows]) => rows.length > 1);
+  if (duplicateDates.length) {
+    const details = duplicateDates.map(([date, rows]) => `${date}（第 ${rows.join("、")} 行）`);
+    return { records: [], issues: [{ level: "error", message: `存在重复日期，已取消导入，当前分析数据未更改。请确认或修正数据后重新上传；系统不会自动保留最后一条或求和。重复日期：${details.join("、")}` }] };
+  }
+
   const empty: string[] = [], invalid: string[] = [], badDate: string[] = [], badRet: string[] = [];
   const anomalies: string[] = [];
-  const byDate = new Map<string, DailyRecord>();
-  const dup: string[] = [];
+  const validRecords: DailyRecord[] = [];
 
   lines.slice(1).forEach((line, i) => {
     const row = i + 2;
@@ -51,19 +62,17 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
     if (rec.likes + rec.comments + rec.follows > rec.plays) anomalies.push(`${date} 互动总数大于播放次数`);
     if (rec.plays > 0 && rec.watchMinutes / rec.plays > 30) anomalies.push(`${date} 单次观看超过 30 分钟`);
     if (rec.dau === 0 && rec.plays > 0) anomalies.push(`${date} DAU 为 0 但有播放`);
-    if (byDate.has(date)) dup.push(date);
-    byDate.set(date, rec);
+    validRecords.push(rec);
   });
 
   if (empty.length) issues.push({ level: "error", message: `存在空值，已跳过：${list(empty)}` });
   if (badDate.length) issues.push({ level: "error", message: `日期格式应为 YYYY-MM-DD，已跳过：${list(badDate)}` });
   if (invalid.length) issues.push({ level: "error", message: `存在非数字或负数，已跳过：${list(invalid)}` });
   if (badRet.length) issues.push({ level: "error", message: `次日再次活跃用户数大于符合条件用户数，已跳过：${list(badRet)}` });
-  if (dup.length) issues.push({ level: "warning", message: `存在重复日期，已保留最后一条：${list([...new Set(dup)])}` });
   if (anomalies.length) issues.push({ level: "warning", message: `疑似异常数据（已保留，请核对）：${list(anomalies)}` });
-  const records = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const records = validRecords.sort((a, b) => a.date.localeCompare(b.date));
   const nullRet = records.filter((r) => r.nextDayReturnRate === null).length;
-  if (nullRet) issues.push({ level: "warning", message: `${nullRet} 天符合条件用户数为 0，这些日期不计算次日回访率` });
+  if (nullRet) issues.push({ level: "warning", message: `${nullRet} 天符合条件用户数为 0，这些日期的次日回访率显示为“无法计算（样本数为0）”，不按 0% 处理` });
   return { records, issues };
 }
 

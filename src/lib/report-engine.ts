@@ -15,6 +15,7 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
   const scope = `${kindTxt} · ${dateRange(r)} · ${n} 条日记录`;
   const facts: ReportItem[] = [], causes: ReportItem[] = [], suggestions: ReportItem[] = [], limitations: string[] = [];
 
+  limitations.push("当前 CSV 模板属于日度汇总数据（每行代表一天），只能支持日度指标分析，不支持用户个体行为、用户画像和用户分群分析。");
   if (ds.kind !== "upload") limitations.push("当前分析基于演示/模拟数据，所有结论仅用于演示分析流程，不代表任何真实平台的经营情况。");
   if (n === 0) {
     limitations.push("当前没有可用数据，无法生成任何结论。");
@@ -26,11 +27,13 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
   const likes = sum(r, "likes"), comments = sum(r, "comments"), follows = sum(r, "follows");
   const ir = interactionRate(r), wpp = avgWatchPerPlay(r);
   facts.push({ title: `日均 DAU ${fmt(avg(r, "dau"))}`, detail: "每日 DAU 的算术平均。", evidence: `Σ DAU ${fmt(sum(r, "dau"))} ÷ ${n} 天` });
-  facts.push({ title: `平均观看时长 ${wpp.toFixed(2)} 分钟/次`, detail: "按周期汇总值计算。", evidence: `总观看时长 ${fmt(wm)} 分钟 ÷ 有效播放 ${fmt(plays)} 次` });
-  facts.push({ title: `互动率 ${ir.toFixed(2)}%`, detail: "分子含点赞、评论、关注；分母为有效播放次数。", evidence: `(${fmt(likes)} + ${fmt(comments)} + ${fmt(follows)}) ÷ ${fmt(plays)}` });
+  if (wpp === null) limitations.push("有效播放次数为 0，平均观看时长无法计算；这不代表平均观看时长为 0。");
+  else facts.push({ title: `平均观看时长 ${wpp.toFixed(2)} 分钟/次`, detail: "按周期汇总值计算。", evidence: `总观看时长 ${fmt(wm)} 分钟 ÷ 有效播放 ${fmt(plays)} 次` });
+  if (ir === null) limitations.push("有效播放次数为 0，互动率无法计算；这不代表互动率为 0%。");
+  else facts.push({ title: `互动率 ${ir.toFixed(2)}%`, detail: "分子含点赞、评论、关注；分母为有效播放次数。", evidence: `(${fmt(likes)} + ${fmt(comments)} + ${fmt(follows)}) ÷ ${fmt(plays)}` });
   const ret = retentionRate(r);
   const elig = sum(r, "eligibleUsers"), back = sum(r, "returnedUsers");
-  if (ret === null) limitations.push("符合条件用户数合计为 0，无法计算次日回访率，未生成任何留存结论。");
+  if (ret === null) limitations.push("符合条件用户数合计为 0，次日回访率无法计算（样本数为0），未生成任何留存率数值或留存趋势结论；这不代表次日回访率为 0%。");
   else facts.push({ title: `次日回访率 ${ret.toFixed(1)}%`, detail: "按用户数加权汇总。", evidence: `次日再次活跃 ${fmt(back)} ÷ 符合条件用户 ${fmt(elig)}` });
 
   // —— 趋势：数据量不足时不下结论 ——
@@ -40,16 +43,23 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
     const half = Math.floor(n / 2);
     const A = r.slice(0, half), B = r.slice(-half);
     const dauA = avg(A, "dau"), dauB = avg(B, "dau");
-    const dauChg = dauA ? ((dauB - dauA) / dauA) * 100 : 0;
-    facts.push({ title: `日均 DAU 后半周期较前半周期 ${dauChg >= 0 ? "+" : ""}${dauChg.toFixed(1)}%`, detail: Math.abs(dauChg) < 2 ? "变化幅度小于 2%，视为基本持平。" : "前后各取相同天数对比。",
-      evidence: `前 ${half} 天日均 ${fmt(dauA)}（${A[0]!.date}–${A[half - 1]!.date}） vs 后 ${half} 天日均 ${fmt(dauB)}（${B[0]!.date}–${B[half - 1]!.date}）` });
+    if (dauA === 0) limitations.push("前半周期日均 DAU 为 0，无法计算后半周期相对变化率，未生成 DAU 增长或下滑结论。");
+    else {
+      const dauChg = ((dauB - dauA) / dauA) * 100;
+      facts.push({ title: `日均 DAU 后半周期较前半周期 ${dauChg >= 0 ? "+" : ""}${dauChg.toFixed(1)}%`, detail: Math.abs(dauChg) < 2 ? "变化幅度小于 2%，视为基本持平。" : "前后各取相同天数对比。",
+        evidence: `前 ${half} 天日均 ${fmt(dauA)}（${A[0]!.date}–${A[half - 1]!.date}） vs 后 ${half} 天日均 ${fmt(dauB)}（${B[0]!.date}–${B[half - 1]!.date}）` });
+    }
 
     const wA = avgWatchPerPlay(A), wB = avgWatchPerPlay(B);
-    const wChg = wA ? ((wB - wA) / wA) * 100 : 0;
-    if (wChg <= -5) {
-      facts.push({ level: "medium", title: `平均观看时长下降 ${Math.abs(wChg).toFixed(1)}%`, detail: "后半周期单次观看时长明显缩短。", evidence: `前半 ${wA.toFixed(2)} 分钟/次 → 后半 ${wB.toFixed(2)} 分钟/次` });
-      causes.push({ title: "可能原因：内容吸引力或推荐匹配度下降", detail: "属于假设，当前数据无法验证；需结合内容类型、完播率、推荐策略变更记录核实。", evidence: "依据上一条事实：平均观看时长下降" });
-      suggestions.push({ title: "排查观看时长下降", detail: "按内容分类和时长区间拆分完播率，对比同期推荐策略或版本变更。", evidence: `平均观看时长 ${wA.toFixed(2)} → ${wB.toFixed(2)} 分钟/次` });
+    if (wA === null || wB === null) limitations.push("前后周期中至少一段有效播放次数为 0，无法比较平均观看时长变化。");
+    else if (wA === 0) limitations.push("前半周期平均观看时长为真实的 0 分钟，无法以其为分母计算变化率。");
+    else {
+      const wChg = ((wB - wA) / wA) * 100;
+      if (wChg <= -5) {
+        facts.push({ level: "medium", title: `平均观看时长下降 ${Math.abs(wChg).toFixed(1)}%`, detail: "后半周期单次观看时长明显缩短。", evidence: `前半 ${wA.toFixed(2)} 分钟/次 → 后半 ${wB.toFixed(2)} 分钟/次` });
+        causes.push({ title: "可能原因：内容吸引力或推荐匹配度下降", detail: "属于假设，当前数据无法验证；需结合内容类型、完播率、推荐策略变更记录核实。", evidence: "依据上一条事实：平均观看时长下降" });
+        suggestions.push({ title: "排查观看时长下降", detail: "按内容分类和时长区间拆分完播率，对比同期推荐策略或版本变更。", evidence: `平均观看时长 ${wA.toFixed(2)} → ${wB.toFixed(2)} 分钟/次` });
+      }
     }
 
     const l7 = r.slice(-7), p7 = r.slice(-14, -7);
@@ -67,13 +77,18 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
     const isWe = (d: string) => [0, 6].includes(new Date(d + "T00:00:00Z").getUTCDay());
     const we = r.filter((x) => isWe(x.date)), wd = r.filter((x) => !isWe(x.date));
     if (we.length >= MIN_WEEK_DAYS && wd.length >= MIN_WEEK_DAYS) {
-      const a = avg(we, "dau"), b = avg(wd, "dau"), diff = b ? ((a - b) / b) * 100 : 0;
-      facts.push({ title: `周末日均 DAU 较工作日 ${diff >= 0 ? "高" : "低"} ${Math.abs(diff).toFixed(1)}%`, detail: "按日期星期几分组。", evidence: `周末 ${we.length} 天日均 ${fmt(a)} vs 工作日 ${wd.length} 天日均 ${fmt(b)}` });
+      const a = avg(we, "dau"), b = avg(wd, "dau");
+      if (b === 0) limitations.push("工作日日均 DAU 为 0，无法计算周末相对工作日的变化率。");
+      else {
+        const diff = ((a - b) / b) * 100;
+        facts.push({ title: `周末日均 DAU 较工作日 ${diff >= 0 ? "高" : "低"} ${Math.abs(diff).toFixed(1)}%`, detail: "按日期星期几分组。", evidence: `周末 ${we.length} 天日均 ${fmt(a)} vs 工作日 ${wd.length} 天日均 ${fmt(b)}` });
+      }
     }
   }
 
   // —— 用户分层 ——
   if (ds.segments.length >= 2) {
+    limitations.push("报告中的群体差异仅来自独立演示分群示例，并非由日度汇总 CSV 推导；用户上传数据不包含此类结论。");
     const s = [...ds.segments].sort((a, b) => a.nextDayReturnRate - b.nextDayReturnRate);
     const lo = s[0]!, hi = s[s.length - 1]!;
     facts.push({ title: `用户群体回访差距 ${(hi.nextDayReturnRate - lo.nextDayReturnRate).toFixed(1)} 个百分点`, detail: `${hi.name}最高，${lo.name}最低。`, evidence: `${hi.name} ${hi.nextDayReturnRate}% vs ${lo.name} ${lo.nextDayReturnRate}%（演示分层数据）` });
@@ -81,7 +96,7 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
     suggestions.push({ title: `针对${lo.name}做定向实验`, detail: "如兴趣选择、优质内容池、首日任务等，用 A/B 测试衡量对次日回访的影响。", evidence: `${lo.name}次日回访 ${lo.nextDayReturnRate}%` });
   } else limitations.push("当前数据不包含用户分层信息，无法分析不同用户群体之间的差异。");
 
-  if (ds.issues.length) limitations.push(`数据导入时存在 ${ds.issues.length} 类问题（见用户行为分析页），相关行已跳过或需核对，可能影响结论。`);
+  if (ds.issues.length) limitations.push(`数据导入时存在 ${ds.issues.length} 类提示（见用户行为分析页），包括已跳过、无法计算或需核对的记录，可能影响结论。`);
   if (!suggestions.length) suggestions.push({ title: "持续监控核心指标", detail: "未检测到触发规则的明显问题，建议积累更多天数数据后再评估。", evidence: `当前数据范围 ${dateRange(r)}，共 ${n} 天` });
 
   const flagged = facts.filter((f) => f.level === "high" || f.level === "medium").length;
