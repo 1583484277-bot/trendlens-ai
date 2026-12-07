@@ -6,7 +6,7 @@ const nav = [
   { to: "/", label: "首页" },
   { to: "/behavior", label: "用户行为分析" },
   { to: "/retention", label: "用户留存分析" },
-  { to: "/report", label: "AI 分析报告" },
+  { to: "/report", label: "分析报告" },
 ] as const;
 
 export function SiteHeader() {
