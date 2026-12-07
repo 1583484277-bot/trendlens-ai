@@ -19,9 +19,69 @@ tag_split AS (
         jt.tag_id
     FROM video_features_basic v
     JOIN JSON_TABLE(
-        CONCAT('[', TRIM(v.tag), ']'),
+        CASE
+            WHEN TRIM(v.tag) REGEXP '^[0-9]+(,[0-9]+)*
+    WHERE v.tag IS NOT NULL
+      AND TRIM(v.tag) NOT IN ('', '-1')
+      AND TRIM(v.tag) REGEXP '^[0-9]+(,[0-9]+)*$'
+),
+tag_behavior AS (
+    SELECT
+        t.tag_id,
+        b.video_id,
+        b.record_count,
+        b.like_count,
+        b.long_view_count
+    FROM tag_split t
+    JOIN video_behavior b
+        ON t.video_id = b.video_id
+)
+SELECT
+    tag_id,
+    COUNT(DISTINCT video_id) AS video_count,
+    SUM(record_count) AS record_count,
+    SUM(like_count) AS like_count,
+    SUM(long_view_count) AS long_view_count,
+    ROUND(SUM(like_count) / SUM(record_count) * 100, 2) AS like_rate,
+    ROUND(SUM(long_view_count) / SUM(record_count) * 100, 2) AS long_view_rate
+FROM tag_behavior
+GROUP BY tag_id
+HAVING COUNT(DISTINCT video_id) >= 20
+ORDER BY record_count DESC;
+
+            THEN CONCAT('[', TRIM(v.tag), ']')
+            ELSE '[]'
+        END,
         '$[*]' COLUMNS (
-            tag_id VARCHAR(20) PATH '$'
+            tag_id VARCHAR(20) PATH '
+    WHERE v.tag IS NOT NULL
+      AND TRIM(v.tag) NOT IN ('', '-1')
+      AND TRIM(v.tag) REGEXP '^[0-9]+(,[0-9]+)*$'
+),
+tag_behavior AS (
+    SELECT
+        t.tag_id,
+        b.video_id,
+        b.record_count,
+        b.like_count,
+        b.long_view_count
+    FROM tag_split t
+    JOIN video_behavior b
+        ON t.video_id = b.video_id
+)
+SELECT
+    tag_id,
+    COUNT(DISTINCT video_id) AS video_count,
+    SUM(record_count) AS record_count,
+    SUM(like_count) AS like_count,
+    SUM(long_view_count) AS long_view_count,
+    ROUND(SUM(like_count) / SUM(record_count) * 100, 2) AS like_rate,
+    ROUND(SUM(long_view_count) / SUM(record_count) * 100, 2) AS long_view_rate
+FROM tag_behavior
+GROUP BY tag_id
+HAVING COUNT(DISTINCT video_id) >= 20
+ORDER BY record_count DESC;
+
         )
     ) AS jt
     WHERE v.tag IS NOT NULL
