@@ -79,7 +79,7 @@ export function MetricDefinitions({ keys }: { keys: MetricKey[] }) {
             <dt className="font-semibold text-sm">{d.name}</dt>
             <dd className="mt-1 text-muted-foreground">{d.definition}</dd>
             <dd className="mt-2 font-mono text-secondary-foreground">{d.formula}</dd>
-            <dd className="mt-2 border-t border-border/60 pt-2 text-muted-foreground">名词注解：{d.annotations}</dd>
+            <dd className="mt-2 border-t border-border/60 pt-2 text-muted-foreground">口径说明：{d.annotations}</dd>
           </div>
         );
       })}
