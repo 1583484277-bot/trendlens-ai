@@ -1,7 +1,7 @@
 export interface DailyRecord {
   date: string; // YYYY-MM-DD
-  plays: number; // 有效播放事件数
-  watchMinutes: number; // 有效观看事件时长之和（分钟）
+  plays: number; // 播放事件数
+  watchMinutes: number; // 播放事件观看时长之和（分钟）
   likes: number;
   comments: number;
   follows: number;
