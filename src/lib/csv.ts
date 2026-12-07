@@ -158,7 +158,7 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
     const interactionCount = rec.likes + rec.comments + rec.follows;
     if (interactionCount > rec.plays * INTERACTION_REVIEW_MULTIPLIER)
       anomalies.push(
-        `${date} 综合互动次数 ${interactionCount}，有效播放次数 ${rec.plays}，超过 ${INTERACTION_REVIEW_MULTIPLIER} 倍；请检查数据口径、统计周期和数据重复问题（数据已保留，超过 100% 本身不代表错误）`,
+        `${date} 综合互动次数 ${interactionCount}，播放次数 ${rec.plays}，超过 ${INTERACTION_REVIEW_MULTIPLIER} 倍；请检查数据口径、统计周期和数据重复问题（数据已保留，请核对统计口径）`,
       );
     if (rec.plays > 0 && rec.watchMinutes / rec.plays > 30)
       anomalies.push(`${date} 单次观看超过 30 分钟`);
