@@ -22,7 +22,10 @@ export interface SegmentStat {
   comprehensiveInteractionRate: number; // 综合互动次数率（%），分子为行为次数而非去重用户数
 }
 
-export interface DataIssue { level: "error" | "warning"; message: string }
+export interface DataIssue {
+  level: "error" | "warning";
+  message: string;
+}
 
 export type DataKind = "demo" | "upload" | "mixed";
 

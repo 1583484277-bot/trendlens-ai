@@ -85,13 +85,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "TrendLens AI · 短视频用户行为与运营分析" },
-      { name: "description", content: "TrendLens AI 帮助短视频平台分析用户行为、留存与互动，生成运营优化建议。" },
-      
+      {
+        name: "description",
+        content: "TrendLens AI 帮助短视频平台分析用户行为、留存与互动，生成运营优化建议。",
+      },
+
       { property: "og:title", content: "TrendLens AI" },
       { property: "og:description", content: "短视频平台用户行为与运营分析助手" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      
     ],
     links: [
       {
@@ -99,7 +101,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -133,7 +138,9 @@ function RootComponent() {
         <div className="min-h-screen bg-background font-sans">
           <SiteHeader />
           <Outlet />
-          <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">TrendLens AI · 页面中所有数据均为演示数据或用户导入数据，不代表任何真实平台经营情况</footer>
+          <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
+            TrendLens AI · 页面中所有数据均为演示数据或用户导入数据，不代表任何真实平台经营情况
+          </footer>
         </div>
         <Toaster />
       </DataProvider>

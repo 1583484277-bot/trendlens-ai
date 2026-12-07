@@ -2,7 +2,10 @@ import type { AnalyticsDataSource, DailyRecord, Dataset, SegmentStat } from "./a
 
 // 确定性伪随机，保证 SSR 与客户端一致
 function rng(seed: number) {
-  return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
 }
 
 export function buildDemoRecords(days = 30): DailyRecord[] {
@@ -29,21 +32,59 @@ export function buildDemoRecords(days = 30): DailyRecord[] {
     const eligibleUsers = i === arr.length - 1 ? 0 : Math.round(rec.dau * 0.97);
     const rate = 0.41 + r() * 0.04 - (i > 20 ? (i - 20) * 0.005 : 0);
     const returnedUsers = Math.round(eligibleUsers * rate);
-    return { ...rec, eligibleUsers, returnedUsers, nextDayReturnRate: eligibleUsers ? +((returnedUsers / eligibleUsers) * 100).toFixed(2) : null };
+    return {
+      ...rec,
+      eligibleUsers,
+      returnedUsers,
+      nextDayReturnRate: eligibleUsers ? +((returnedUsers / eligibleUsers) * 100).toFixed(2) : null,
+    };
   });
 }
 
 export const demoSegments: SegmentStat[] = [
-  { name: "新用户（7日内）", users: 38200, avgWatchMinutes: 14.2, nextDayReturnRate: 28.5, comprehensiveInteractionRate: 3.1 },
-  { name: "轻度用户", users: 96500, avgWatchMinutes: 22.8, nextDayReturnRate: 39.7, comprehensiveInteractionRate: 4.6 },
-  { name: "中度用户", users: 61300, avgWatchMinutes: 41.5, nextDayReturnRate: 58.2, comprehensiveInteractionRate: 6.9 },
-  { name: "重度用户", users: 18700, avgWatchMinutes: 86.3, nextDayReturnRate: 79.4, comprehensiveInteractionRate: 11.2 },
+  {
+    name: "新用户（7日内）",
+    users: 38200,
+    avgWatchMinutes: 14.2,
+    nextDayReturnRate: 28.5,
+    comprehensiveInteractionRate: 3.1,
+  },
+  {
+    name: "轻度用户",
+    users: 96500,
+    avgWatchMinutes: 22.8,
+    nextDayReturnRate: 39.7,
+    comprehensiveInteractionRate: 4.6,
+  },
+  {
+    name: "中度用户",
+    users: 61300,
+    avgWatchMinutes: 41.5,
+    nextDayReturnRate: 58.2,
+    comprehensiveInteractionRate: 6.9,
+  },
+  {
+    name: "重度用户",
+    users: 18700,
+    avgWatchMinutes: 86.3,
+    nextDayReturnRate: 79.4,
+    comprehensiveInteractionRate: 11.2,
+  },
 ];
 
 export function buildDemoDataset(): Dataset {
-  return { records: buildDemoRecords(), segments: demoSegments, kind: "demo", isDemo: true, sourceLabel: "演示数据（程序模拟生成，非任何真实平台经营数据）", issues: [] };
+  return {
+    records: buildDemoRecords(),
+    segments: demoSegments,
+    kind: "demo",
+    isDemo: true,
+    sourceLabel: "演示数据（程序模拟生成，非任何真实平台经营数据）",
+    issues: [],
+  };
 }
 
 export const demoDataSource: AnalyticsDataSource = {
-  async loadDataset() { return buildDemoDataset(); },
+  async loadDataset() {
+    return buildDemoDataset();
+  },
 };

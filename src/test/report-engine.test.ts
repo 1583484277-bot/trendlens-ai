@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { buildDemoDataset } from "@/lib/demo-data";
 import { parseCsv, recordsToCsv } from "@/lib/csv";
 import { buildRuleReport } from "@/lib/report-engine";
-import { avgWatchPerPlay, comprehensiveInteractionRate, interactionBehaviorRate, pct, retentionRate } from "@/lib/metrics";
+import {
+  avgWatchPerPlay,
+  comprehensiveInteractionRate,
+  interactionBehaviorRate,
+  pct,
+  retentionRate,
+} from "@/lib/metrics";
 import type { Dataset } from "@/lib/analytics-types";
 
 const H = "date,plays,watchMinutes,likes,comments,follows,dau,newUsers,eligibleUsers,returnedUsers";
@@ -97,7 +103,11 @@ describe("csv import", () => {
     expect(records[0]?.nextDayReturnRate).toBeNull();
     expect(retentionRate(records)).toBeNull();
     expect(pct(retentionRate(records))).toBe("无法计算（样本数为0）");
-    expect(issues.some((i) => i.message.includes("无法计算（样本数为0）") && i.message.includes("不按 0% 处理"))).toBe(true);
+    expect(
+      issues.some(
+        (i) => i.message.includes("无法计算（样本数为0）") && i.message.includes("不按 0% 处理"),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -152,7 +162,10 @@ describe("report", () => {
   });
 
   it("makes no trend conclusions with fewer than 14 days", () => {
-    const csvRows = recordsToCsv(buildDemoDataset().records.slice(0, 5)).split("\n").slice(1).join("\n");
+    const csvRows = recordsToCsv(buildDemoDataset().records.slice(0, 5))
+      .split("\n")
+      .slice(1)
+      .join("\n");
     const { records } = parseCsv(`${H}\n${csvRows}`);
     const rep = buildRuleReport(uploadDataset(records));
     expect(rep.facts.some((f) => f.title.includes("较前"))).toBe(false);
@@ -172,14 +185,24 @@ describe("report", () => {
     const { records } = parseCsv(`${H}\n2026-01-01,100,50,5,2,1,40,4,0,0`);
     const rep = buildRuleReport(uploadDataset(records));
     expect(rep.facts.some((f) => f.title.startsWith("次日回访率"))).toBe(false);
-    expect(rep.limitations.some((l) => l.includes("无法计算（样本数为0）") && l.includes("不代表次日回访率为 0%"))).toBe(true);
+    expect(
+      rep.limitations.some(
+        (l) => l.includes("无法计算（样本数为0）") && l.includes("不代表次日回访率为 0%"),
+      ),
+    ).toBe(true);
   });
 
   it("does not turn zero plays into zero watch or interaction rates", () => {
     const { records } = parseCsv(`${H}\n2026-01-01,0,0,0,0,0,0,0,10,2`);
     const rep = buildRuleReport(uploadDataset(records));
-    expect(rep.facts.some((f) => f.title.startsWith("平均观看时长") || f.title.startsWith("综合互动次数率"))).toBe(false);
+    expect(
+      rep.facts.some(
+        (f) => f.title.startsWith("平均观看时长") || f.title.startsWith("综合互动次数率"),
+      ),
+    ).toBe(false);
     expect(rep.limitations.some((l) => l.includes("平均观看时长无法计算"))).toBe(true);
-    expect(rep.limitations.some((l) => l.includes("综合互动次数率、点赞率、评论率和关注率均无法计算"))).toBe(true);
+    expect(
+      rep.limitations.some((l) => l.includes("综合互动次数率、点赞率、评论率和关注率均无法计算")),
+    ).toBe(true);
   });
 });
