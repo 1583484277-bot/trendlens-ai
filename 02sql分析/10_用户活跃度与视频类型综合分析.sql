@@ -19,7 +19,7 @@ combined_behavior AS (
     SELECT
         ua.user_id,
         ua.activity_level,
-        COALESCE(v.video_type, 'UNKNOWN') AS video_type,
+        COALESCE(NULLIF(TRIM(v.video_type), ''), 'UNKNOWN') AS video_type,
         l.video_id,
         l.is_like,
         l.long_view
