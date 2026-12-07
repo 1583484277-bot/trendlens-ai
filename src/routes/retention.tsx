@@ -145,7 +145,8 @@ function Retention() {
             </div>
           </Panel>
           <Panel title="用户群体差异明细" desc="用户分层为演示示例">
-            <Table className="min-w-[560px] whitespace-nowrap">
+            <div className="overflow-x-auto">
+              <Table className="min-w-[560px] whitespace-nowrap">
               <TableHeader>
                 <TableRow>
                   {["群体", "用户数", "人均观看(分)", "次日回访", "综合互动次数率"].map((h) => (
@@ -164,7 +165,8 @@ function Retention() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+              </Table>
+            </div>
           </Panel>
         </div>
       )}
