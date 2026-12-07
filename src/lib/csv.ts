@@ -36,6 +36,12 @@ const MAX_LISTED = 5;
 const list = (xs: string[]) =>
   xs.slice(0, MAX_LISTED).join("、") + (xs.length > MAX_LISTED ? ` 等 ${xs.length} 处` : "");
 
+export function isValidCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 /** 读取文件真实内容并校验；只返回通过校验的行，不填充任何模拟值。 */
 export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIssue[] } {
   const issues: DataIssue[] = [];
@@ -52,7 +58,9 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
         .replace(/^"(.*)"$/, "$1")
         .trim(),
     );
-  const head = split(lines[0]!);
+  const firstLine = lines[0];
+  if (firstLine === undefined) return { records: [], issues };
+  const head = split(firstLine);
   const missing = CSV_HEADERS.filter((h) => !head.includes(h));
   if (missing.length) {
     return {
@@ -88,6 +96,7 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
   const empty: string[] = [],
     invalid: string[] = [],
     badDate: string[] = [],
+    fractionalCounts: string[] = [],
     badRet: string[] = [];
   const anomalies: string[] = [];
   const validRecords: DailyRecord[] = [];
@@ -102,7 +111,7 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
       return;
     }
     const date = get("date");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+    if (!isValidCalendarDate(date)) {
       badDate.push(`第 ${row} 行`);
       return;
     }
@@ -115,6 +124,13 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
       .map(([k]) => k);
     if (bad.length) {
       invalid.push(`第 ${row} 行（${bad.join(",")}）`);
+      return;
+    }
+    const fractions = CSV_HEADERS.filter(
+      (key) => key !== "date" && key !== "watchMinutes" && !Number.isInteger(nums[key]),
+    );
+    if (fractions.length) {
+      fractionalCounts.push(`第 ${row} 行（${fractions.join(",")}）`);
       return;
     }
     const rec: DailyRecord = {
@@ -152,9 +168,17 @@ export function parseCsv(text: string): { records: DailyRecord[]; issues: DataIs
 
   if (empty.length) issues.push({ level: "error", message: `存在空值，已跳过：${list(empty)}` });
   if (badDate.length)
-    issues.push({ level: "error", message: `日期格式应为 YYYY-MM-DD，已跳过：${list(badDate)}` });
+    issues.push({
+      level: "error",
+      message: `日期必须为真实存在的日历日期，格式为 YYYY-MM-DD，已跳过：${list(badDate)}`,
+    });
   if (invalid.length)
     issues.push({ level: "error", message: `存在非数字或负数，已跳过：${list(invalid)}` });
+  if (fractionalCounts.length)
+    issues.push({
+      level: "error",
+      message: `计数类字段必须为非负整数，watchMinutes 可保留小数，已跳过：${list(fractionalCounts)}`,
+    });
   if (badRet.length)
     issues.push({
       level: "error",

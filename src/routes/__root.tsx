@@ -139,7 +139,7 @@ function RootComponent() {
           <SiteHeader />
           <Outlet />
           <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
-            TrendLens AI · 页面中所有数据均为演示数据或用户导入数据，不代表任何真实平台经营情况
+            TrendLens AI · 演示数据仅用于展示；用户上传及手动录入数据由用户提供，真实性需自行核实
           </footer>
         </div>
         <Toaster />

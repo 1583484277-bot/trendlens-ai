@@ -30,6 +30,54 @@ describe("demo data", () => {
 });
 
 describe("csv import", () => {
+  it.each(["2022-02-31", "2023-02-29", "1900-02-29", "2026-04-31", "2026-13-01", "2026-01-00"])(
+    "rejects nonexistent calendar date %s",
+    (date) => {
+      const result = parseCsv(`${H}\n${date},100,50,5,2,1,40,4,40,10`);
+      expect(result.records).toHaveLength(0);
+      expect(result.issues.some((issue) => issue.level === "error")).toBe(true);
+    },
+  );
+
+  it.each(["2024-02-29", "2000-02-29", "2022-02-28", "2026-04-30"])(
+    "accepts valid calendar date %s",
+    (date) => {
+      const result = parseCsv(`${H}\n${date},100,50,5,2,1,40,4,40,10`);
+      expect(result.records[0]?.date).toBe(date);
+      expect(result.issues).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    "plays",
+    "likes",
+    "comments",
+    "follows",
+    "dau",
+    "newUsers",
+    "eligibleUsers",
+    "returnedUsers",
+  ])("rejects fractional counts in %s", (field) => {
+    const cells = "2026-01-01,100,50,5,2,1,40,4,40,10".split(",");
+    cells[H.split(",").indexOf(field)] = "40.5";
+    const result = parseCsv(`${H}\n${cells.join(",")}`);
+    expect(result.records).toHaveLength(0);
+    expect(result.issues.some((issue) => issue.level === "error")).toBe(true);
+  });
+
+  it("preserves fractional watch minutes", () => {
+    const result = parseCsv(`${H}\n2026-01-01,100,50.75,5,2,1,40,4,40,10`);
+    expect(result.records[0]?.watchMinutes).toBe(50.75);
+    expect(result.issues).toHaveLength(0);
+  });
+
+  it("imports the normal demo template without changing any values", () => {
+    const original = buildDemoDataset().records;
+    const result = parseCsv(recordsToCsv(original));
+    expect(result.records).toEqual(original);
+    expect(result.issues.some((issue) => issue.level === "error")).toBe(false);
+  });
+
   it("names the missing fields", () => {
     const { records, issues } = parseCsv("date,plays\n2026-01-01,5");
     expect(records).toHaveLength(0);

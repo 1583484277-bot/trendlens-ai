@@ -79,7 +79,7 @@ function Retention() {
       </div>
       <Panel
         title="DAU 与次日回访率趋势"
-        desc="左轴 DAU，右轴次日回访率（%）。统计日期 D 的回访率 = D+1 日再次活跃用户 ÷ D 日符合条件用户；最后一天无次日数据，不显示。"
+        desc="左轴 DAU，右轴次日回访率（%）。统计日期 D 的回访率 = D+1 日再次活跃用户 ÷ D 日符合条件用户 × 100%；符合条件用户数为 0 的日期无法计算，不显示回访率。"
       >
         <div className="h-80">
           <ResponsiveContainer>
@@ -145,7 +145,7 @@ function Retention() {
             </div>
           </Panel>
           <Panel title="用户群体差异明细" desc="用户分层为演示示例">
-            <Table>
+            <Table className="min-w-[560px] whitespace-nowrap">
               <TableHeader>
                 <TableRow>
                   {["群体", "用户数", "人均观看(分)", "次日回访", "综合互动次数率"].map((h) => (
@@ -173,7 +173,7 @@ function Retention() {
         desc="每个统计日期的符合条件用户数、次日再次活跃用户数与回访率"
       >
         <div className="max-h-80 overflow-auto">
-          <Table>
+          <Table className="min-w-[640px] whitespace-nowrap">
             <TableHeader>
               <TableRow>
                 {["统计日期", "DAU", "符合条件用户数", "次日再次活跃用户数", "次日回访率"].map(

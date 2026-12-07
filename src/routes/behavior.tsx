@@ -39,7 +39,7 @@ import {
 import { MetricDefinitions, PageHeader, Panel, StatCard } from "@/components/analytics-ui";
 import { axisProps, tooltipStyle } from "@/components/chart-theme";
 import { useData } from "@/lib/data-store";
-import { downloadText, parseCsv, recordsToCsv } from "@/lib/csv";
+import { downloadText, isValidCalendarDate, parseCsv, recordsToCsv } from "@/lib/csv";
 import { buildDemoRecords } from "@/lib/demo-data";
 import {
   avgWatchPerPlay,
@@ -74,23 +74,29 @@ function Behavior() {
   const { dataset, importRecords, addRecord, resetDemo } = useData();
   const r = dataset.records;
   const fileRef = useRef<HTMLInputElement>(null);
-  const [lastIssues, setLastIssues] = useState<DataIssue[]>([]);
+  const [lastIssues, setLastIssues] = useState<DataIssue[] | null>(null);
   // 始终展示最近一次导入结果；重复日期导致导入取消时也不能被旧数据提示遮住。
-  const issues = lastIssues;
+  const issues = lastIssues ?? dataset.issues;
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    const { records, issues } = parseCsv(await f.text());
-    setLastIssues(issues);
-    if (!records.length) {
-      toast.error("导入失败，当前分析数据未更改", { description: issues[0]?.message });
-      return;
+    try {
+      const { records, issues } = parseCsv(await f.text());
+      setLastIssues(issues);
+      if (!records.length) {
+        toast.error("导入失败，当前分析数据未更改", { description: issues[0]?.message });
+        return;
+      }
+      importRecords(records, f.name, issues);
+      toast.success(
+        `已读取 ${f.name}，有效记录 ${records.length} 条`,
+        issues.length ? { description: `有 ${issues.length} 类数据问题，请查看提示` } : undefined,
+      );
+    } catch {
+      const message = "无法读取文件，导入失败，当前分析数据未更改。请重新选择 CSV 文件。";
+      setLastIssues([{ level: "error", message }]);
+      toast.error(message);
     }
-    importRecords(records, f.name, issues);
-    toast.success(
-      `已读取 ${f.name}，有效记录 ${records.length} 条`,
-      issues.length ? { description: `有 ${issues.length} 类数据问题，请查看提示` } : undefined,
-    );
   };
 
   const averageWatch = avgWatchPerPlay(r);
@@ -362,7 +368,7 @@ function Behavior() {
         </Panel>
         <Panel title="明细数据" className="lg:col-span-2">
           <div className="max-h-96 overflow-auto">
-            <Table>
+            <Table className="min-w-[480px] whitespace-nowrap">
               <TableHeader>
                 <TableRow>
                   {["日期", "播放", "观看分钟", "点赞", "评论", "关注"].map((h) => (
@@ -388,7 +394,7 @@ function Behavior() {
       </div>
       <Panel
         title="指标口径与 CSV 字段要求"
-        desc="每行代表一天，日期不得重复。必需字段：date, plays, watchMinutes, likes, comments, follows, dau, newUsers, eligibleUsers, returnedUsers（次日回访率由后两者计算）"
+        desc="每行代表一天，日期必须真实存在且不得重复；计数类字段为非负整数，watchMinutes 可保留小数。必需字段：date, plays, watchMinutes, likes, comments, follows, dau, newUsers, eligibleUsers, returnedUsers（次日回访率由后两者计算）"
       >
         <MetricDefinitions
           keys={[
@@ -425,11 +431,19 @@ function ManualForm({ onSubmit }: { onSubmit: (r: DailyRecord) => void }) {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    if (!isValidCalendarDate(date)) {
+      toast.error("日期必须为真实存在的日历日期");
+      return;
+    }
     const rec = { date } as DailyRecord;
     for (const f of fields) {
       const v = Number(fd.get(f.k));
-      if (Number.isNaN(v) || v < 0) {
+      if (!Number.isFinite(v) || v < 0) {
         toast.error(`${f.l} 无效`);
+        return;
+      }
+      if (f.k !== "watchMinutes" && !Number.isInteger(v)) {
+        toast.error(`${f.l} 必须为非负整数`);
         return;
       }
       rec[f.k] = v;
@@ -457,7 +471,14 @@ function ManualForm({ onSubmit }: { onSubmit: (r: DailyRecord) => void }) {
       {fields.map((f) => (
         <div key={f.k} className="space-y-1">
           <Label htmlFor={f.k}>{f.l}</Label>
-          <Input id={f.k} name={f.k} type="number" min={0} step="any" required />
+          <Input
+            id={f.k}
+            name={f.k}
+            type="number"
+            min={0}
+            step={f.k === "watchMinutes" ? "any" : 1}
+            required
+          />
         </div>
       ))}
       <Button type="submit" className="col-span-2">

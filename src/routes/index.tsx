@@ -44,11 +44,11 @@ const features = [
     title: "观看行为",
     desc: "播放次数、观看时长与单次观看质量，衡量内容吸引力。",
   },
-  { icon: Repeat, title: "用户留存", desc: "次日回访率与用户分层对比，定位流失环节。" },
+  { icon: Repeat, title: "用户留存", desc: "次日回访率与活跃趋势分析；用户分层仅提供演示示例。" },
   {
     icon: HeartHandshake,
     title: "互动分析",
-    desc: "点赞、评论、关注转化，评估社区氛围与创作者价值。",
+    desc: "点赞、评论、关注次数及其与有效播放次数的比率。",
   },
 ];
 
@@ -85,7 +85,7 @@ function Home() {
             </div>
           </div>
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-sm font-medium">DAU 走势</span>
               <DataSourceBadge />
             </div>
@@ -144,7 +144,7 @@ function Home() {
             {
               i: BarChart3,
               t: "2. 查看图表",
-              d: "图表随数据实时更新，按行为、留存、用户群体多维对比。",
+              d: "图表随数据实时更新，分析日度行为与回访趋势；分群为独立演示示例。",
             },
             {
               i: FileText,
