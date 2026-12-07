@@ -14,13 +14,13 @@ export function periodChange(rows: DailyRecord[], k: NumKey): number | null {
     b = avg(rows.slice(-half), k);
   return a ? ((b - a) / a) * 100 : null;
 }
-/** 有效播放为 0 时无法计算；观看时长的真实 0 值仍返回 0。 */
+/** 播放为 0 时无法计算；观看时长的真实 0 值仍返回 0。 */
 export function avgWatchPerPlay(rows: DailyRecord[]): number | null {
   const p = sum(rows, "plays");
   return p > 0 ? sum(rows, "watchMinutes") / p : null;
 }
 export type InteractionBehaviorKey = "likes" | "comments" | "follows";
-/** 单项互动行为次数率；分子是行为次数而非去重用户数，因此允许超过 100%。 */
+/** 单项互动行为次数率。 */
 export function interactionBehaviorRate(
   rows: DailyRecord[],
   key: InteractionBehaviorKey,
@@ -28,7 +28,7 @@ export function interactionBehaviorRate(
   const p = sum(rows, "plays");
   return p > 0 ? (sum(rows, key) / p) * 100 : null;
 }
-/** 综合互动次数率 = (点赞次数 + 评论次数 + 关注次数) ÷ 有效播放次数 × 100%。 */
+/** 综合互动次数率 = (点赞次数 + 评论次数 + 关注次数) ÷ 播放次数 × 100%。 */
 export function comprehensiveInteractionRate(rows: DailyRecord[]): number | null {
   const p = sum(rows, "plays");
   return p > 0
