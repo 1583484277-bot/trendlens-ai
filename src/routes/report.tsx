@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/report")({
   head: () => ({
     meta: [
-      { title: "AI 分析报告 · TrendLens AI" },
-      { name: "description", content: "基于用户行为与留存数据，总结主要发现、潜在问题和产品运营优化建议，支持导出。" },
-      { property: "og:title", content: "AI 分析报告 · TrendLens AI" },
-      { property: "og:description", content: "数据驱动的发现、问题与优化建议报告。" },
+      { title: "分析报告 · TrendLens AI" },
+      { name: "description", content: "由本地规则引擎基于当前数据生成主要发现、潜在问题和产品运营优化建议，支持导出。" },
+      { property: "og:title", content: "分析报告 · TrendLens AI" },
+      { property: "og:description", content: "基于当前数据生成的发现、问题与优化建议报告。" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -40,7 +40,7 @@ function Report() {
   const rep = useMemo(() => buildRuleReport(dataset), [dataset]);
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 md:px-6">
-      <PageHeader title="AI 分析报告" desc={`数据范围：${rep.scope}　分析引擎：${rep.engine}`}
+      <PageHeader title="分析报告" desc={`数据范围：${rep.scope}　分析引擎：${rep.engine}`}
         actions={<>
           <Button onClick={() => downloadText("TrendLens-分析报告.md", reportToMarkdown(rep), "text/markdown")}><Download />导出 Markdown</Button>
           <Button variant="outline" onClick={() => window.print()}><Printer />打印 / 存为 PDF</Button>
@@ -57,7 +57,7 @@ function Report() {
       <Panel title="数据局限与未支持的结论"><div className="mb-3 text-muted-foreground"><Ban className="size-5" /></div>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">{rep.limitations.length ? rep.limitations.map((l) => <li key={l}>{l}</li>) : <li>无</li>}</ul>
       </Panel>
-      <p className="text-xs text-muted-foreground">当前报告由本地规则引擎生成，未调用付费 AI 服务。后续可通过 ReportGenerator 接口接入 AI 模型。</p>
+      <p className="text-xs text-muted-foreground">当前报告由本地规则引擎生成，未调用 AI 服务。后续可通过 ReportGenerator 接口接入 AI 模型。</p>
     </main>
   );
 }
