@@ -28,7 +28,7 @@ export function interactionBehaviorRate(
   const p = sum(rows, "plays");
   return p > 0 ? (sum(rows, key) / p) * 100 : null;
 }
-/** 综合互动次数率 = (点赞次数 + 评论次数 + 关注次数) ÷ 播放次数 × 100%。 */
+/** 综合互动次数率 = (点赞次数 + 评论次数 + 关注次数) ÷ 观看次数 × 100%。 */
 export function comprehensiveInteractionRate(rows: DailyRecord[]): number | null {
   const p = sum(rows, "plays");
   return p > 0
