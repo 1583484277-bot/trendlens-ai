@@ -233,8 +233,7 @@ function Behavior() {
           ))}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          以上指标的分子均为行为次数，不是去重用户数，因此可能超过 100%，超过 100%
-          不应自动判定为错误。它们不是互动用户率；互动用户率需要用户级去重数据，当前日度汇总模板无法计算。
+          以上互动率以对应行为次数除以播放次数计算。
         </p>
       </div>
       {issues.length > 0 && (
