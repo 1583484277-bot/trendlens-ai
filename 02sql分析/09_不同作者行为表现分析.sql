@@ -1,5 +1,7 @@
 -- TrendLens AI
 -- 09 不同作者行为表现分析
+-- 口径：按作者汇总其关联视频的行为日志，按日志量降序展示前 20 位作者。
+-- 注意：本查询不主动排除 NULL 或 -1 作者 ID；应先核对其在元数据表中的实际分布。
 USE trendlens_ai;
 
 WITH video_behavior AS (
