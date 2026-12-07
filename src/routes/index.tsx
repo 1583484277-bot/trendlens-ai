@@ -48,7 +48,7 @@ const features = [
   {
     icon: HeartHandshake,
     title: "互动分析",
-    desc: "点赞、评论、关注次数及其与有效播放次数的比率。",
+    desc: "点赞、评论、关注次数及其与播放次数的比率。",
   },
 ];
 
