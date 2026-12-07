@@ -4,9 +4,6 @@ export interface MetricDef {
   formula: string;
 }
 
-const COUNT_RATE_NOTE =
-  "分子是行为次数，不是去重用户数，因此结果可能超过 100%；超过 100% 不应自动判定为错误。";
-
 export const METRIC_DEFS = {
   dau: {
     name: "DAU",
@@ -16,38 +13,38 @@ export const METRIC_DEFS = {
   },
   plays: {
     name: "观看次数",
-    definition: "有效播放事件的数量（一次有效播放计 1 次，同一用户多次播放分别计数）。",
+    definition: "播放事件的数量（一次播放计 1 次，同一用户多次播放分别计数）。",
     formula: "观看次数 = Σ 有效播放事件",
   },
   watchMinutes: {
     name: "总观看时长",
-    definition: "所有有效观看事件的观看时长之和，单位：分钟。",
+    definition: "所有播放事件的观看时长之和，单位：分钟。",
     formula: "总观看时长 = Σ 每次有效观看时长",
   },
   avgWatch: {
     name: "平均观看时长",
-    definition: "每次有效播放的平均观看时长。按周期汇总值计算，不是每日均值的平均。",
-    formula: "平均观看时长 = 总观看时长 ÷ 有效播放次数",
+    definition: "每次播放的平均观看时长。按周期汇总值计算，不是每日均值的平均。",
+    formula: "平均观看时长 = 总观看时长 ÷ 播放次数",
   },
   interaction: {
     name: "综合互动次数率",
-    definition: `分子为点赞次数 + 评论次数 + 关注次数（不含分享、收藏），分母为有效播放次数。同一次播放产生多个互动会分别计数。${COUNT_RATE_NOTE}`,
-    formula: "综合互动次数率 = (点赞数 + 评论数 + 关注数) ÷ 有效播放次数 × 100%",
+    definition: `分子为点赞次数 + 评论次数 + 关注次数（不含分享、收藏），分母为播放次数。同一次播放产生多个互动会分别计数。`,
+    formula: "综合互动次数率 = (点赞数 + 评论数 + 关注数) ÷ 播放次数 × 100%",
   },
   likeRate: {
     name: "点赞率",
-    definition: `点赞行为次数占有效播放次数的百分比。${COUNT_RATE_NOTE}`,
-    formula: "点赞率 = 点赞数 ÷ 有效播放次数 × 100%",
+    definition: `点赞行为次数占播放次数的百分比。`,
+    formula: "点赞率 = 点赞数 ÷ 播放次数 × 100%",
   },
   commentRate: {
     name: "评论率",
-    definition: `评论行为次数占有效播放次数的百分比。${COUNT_RATE_NOTE}`,
-    formula: "评论率 = 评论数 ÷ 有效播放次数 × 100%",
+    definition: `评论行为次数占播放次数的百分比。`,
+    formula: "评论率 = 评论数 ÷ 播放次数 × 100%",
   },
   followRate: {
     name: "关注率",
-    definition: `关注行为次数占有效播放次数的百分比。${COUNT_RATE_NOTE}`,
-    formula: "关注率 = 关注数 ÷ 有效播放次数 × 100%",
+    definition: `关注行为次数占播放次数的百分比。`,
+    formula: "关注率 = 关注数 ÷ 播放次数 × 100%",
   },
   retention: {
     name: "次日回访率",
