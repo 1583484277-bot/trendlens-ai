@@ -1,4 +1,37 @@
 # TrendLens AI
+
+> 短视频用户行为分析与内容运营洞察平台
+
+**在线体验：** https://trendlens-ai-portfolio.lovable.app  
+**项目源码：** https://github.com/1583484277-bot/trendlens-ai
+
+## 项目简介
+
+TrendLens AI 是一个可交互的短视频数据分析作品集项目，包含数据看板、行为指标分析、用户留存分析、CSV 数据导入、手动录入和自动生成分析报告。网站支持公开访问，演示数据明确标注为程序模拟数据；上传自己的日度 CSV 后，可即时重新计算分析结果。
+
+## 在线演示
+
+访问 **[TrendLens AI](https://trendlens-ai-portfolio.lovable.app)**，无需登录即可体验。可在行为分析页面下载 CSV 模板，替换为自己的数据后上传；也可直接使用默认演示数据体验各页面。
+
+## 项目技术栈
+
+- React 19、TypeScript
+- TanStack Start / Router
+- Tailwind CSS 4
+- Recharts 数据可视化
+- Vitest 自动化测试
+- MySQL 8.0、SQL（研究数据分析部分）
+
+## 功能模块
+
+- 数据总览：DAU、播放、互动与留存核心指标
+- 用户行为分析：播放、观看时长、点赞、评论、关注趋势
+- 用户留存分析：次日回访率、DAU 趋势及分层演示
+- 数据导入：CSV 模板下载、字段校验、重复日期检查、手动录入
+- 分析报告：自动生成数据事实、潜在原因、优化建议和数据局限，支持导出 Markdown 与打印 PDF
+
+---
+
 ## 基于短视频用户行为数据的用户洞察与内容运营分析平台
 
 ### 1. 项目简介
