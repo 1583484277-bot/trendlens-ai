@@ -10,7 +10,10 @@ function rng(seed: number) {
 
 export function buildDemoRecords(days = 30): DailyRecord[] {
   const r = rng(42);
-  const start = new Date(Date.UTC(2026, 10, 1));
+  // 以当前 UTC 日期为结束日期，保证演示数据始终覆盖最近一段时间。
+  const end = new Date();
+  end.setUTCHours(0, 0, 0, 0);
+  const start = new Date(end.getTime() - Math.max(0, days - 1) * 86400000);
   return Array.from({ length: days }, (_, i) => {
     const d = new Date(start.getTime() + i * 86400000);
     const weekend = [0, 6].includes(d.getUTCDay()) ? 1.18 : 1;
