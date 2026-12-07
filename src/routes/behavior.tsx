@@ -427,7 +427,7 @@ const fields: { k: NumKey; l: string }[] = [
 ];
 
 function ManualForm({ onSubmit }: { onSubmit: (r: DailyRecord) => void }) {
-  const [date, setDate] = useState("2026-12-01");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
