@@ -57,7 +57,7 @@ export const Route = createFileRoute("/behavior")({
       { title: "用户行为分析 · TrendLens AI" },
       {
         name: "description",
-        content: "分析播放次数、观看时长、点赞、评论与关注等短视频用户行为指标，支持 CSV 导入。",
+        content: "分析观看次数、观看时长、点赞、评论与关注等短视频用户行为指标，支持 CSV 导入。",
       },
       { property: "og:title", content: "用户行为分析 · TrendLens AI" },
       { property: "og:description", content: "播放、观看时长与互动指标的可视化分析。" },
@@ -108,22 +108,22 @@ function Behavior() {
     {
       label: "综合互动次数率",
       value: comprehensiveInteractionRate(r),
-      formula: `(点赞 ${fmt(likes)} + 评论 ${fmt(comments)} + 关注 ${fmt(follows)}) ÷ 播放 ${fmt(plays)} × 100%`,
+      formula: `(点赞 ${fmt(likes)} + 评论 ${fmt(comments)} + 关注 ${fmt(follows)}) ÷ 观看 ${fmt(plays)} × 100%`,
     },
     {
       label: "点赞率",
       value: interactionBehaviorRate(r, "likes"),
-      formula: `点赞 ${fmt(likes)} ÷ 播放 ${fmt(plays)} × 100%`,
+      formula: `点赞 ${fmt(likes)} ÷ 观看 ${fmt(plays)} × 100%`,
     },
     {
       label: "评论率",
       value: interactionBehaviorRate(r, "comments"),
-      formula: `评论 ${fmt(comments)} ÷ 播放 ${fmt(plays)} × 100%`,
+      formula: `评论 ${fmt(comments)} ÷ 观看 ${fmt(plays)} × 100%`,
     },
     {
       label: "关注率",
       value: interactionBehaviorRate(r, "follows"),
-      formula: `关注 ${fmt(follows)} ÷ 播放 ${fmt(plays)} × 100%`,
+      formula: `关注 ${fmt(follows)} ÷ 观看 ${fmt(plays)} × 100%`,
     },
   ];
   const interactionTrend = r.map((x) => ({
@@ -198,7 +198,7 @@ function Behavior() {
           label="平均观看时长"
           metric="avgWatch"
           value={averageWatch === null ? "无法计算" : averageWatch.toFixed(2) + " 分"}
-          {...(averageWatch === null ? { sub: "播放次数为0，不代表观看时长为0" } : {})}
+          {...(averageWatch === null ? { sub: "观看次数为0，不代表观看时长为0" } : {})}
           icon={<Clock className="size-4" />}
         />
         <StatCard
@@ -226,14 +226,14 @@ function Behavior() {
             <div key={item.label} className="rounded-lg bg-secondary p-3">
               <div className="font-medium">{item.label}</div>
               <div className="mt-1 font-display text-xl font-semibold">
-                {item.value === null ? "无法计算（播放次数为0）" : item.value.toFixed(2) + "%"}
+                {item.value === null ? "无法计算（观看次数为0）" : item.value.toFixed(2) + "%"}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">= {item.formula}</div>
             </div>
           ))}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          以上互动率以对应行为次数除以播放次数计算。
+          以上互动率以对应行为次数除以观看次数计算。
         </p>
       </div>
       {issues.length > 0 && (
@@ -254,7 +254,7 @@ function Behavior() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="播放次数与观看时长趋势">
+        <Panel title="观看次数与观看时长趋势">
           <div className="h-72">
             <ResponsiveContainer>
               <LineChart data={r}>
@@ -265,7 +265,7 @@ function Behavior() {
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line
                   dataKey="plays"
-                  name="播放次数"
+                  name="观看次数"
                   stroke="var(--chart-1)"
                   strokeWidth={2}
                   dot={false}
@@ -414,7 +414,7 @@ function Behavior() {
 }
 
 const fields: { k: NumKey; l: string }[] = [
-  { k: "plays", l: "播放次数" },
+  { k: "plays", l: "观看次数" },
   { k: "watchMinutes", l: "观看分钟" },
   { k: "likes", l: "点赞" },
   { k: "comments", l: "评论" },
