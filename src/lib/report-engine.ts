@@ -68,12 +68,12 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
     evidence: `Σ DAU ${fmt(sum(r, "dau"))} ÷ ${n} 天`,
   });
   if (wpp === null)
-    limitations.push("有效播放次数为 0，平均观看时长无法计算；这不代表平均观看时长为 0。");
+    limitations.push("播放次数为 0，平均观看时长无法计算；这不代表平均观看时长为 0。");
   else
     facts.push({
       title: `平均观看时长 ${wpp.toFixed(2)} 分钟/次`,
       detail: "按周期汇总值计算。",
-      evidence: `总观看时长 ${fmt(wm)} 分钟 ÷ 有效播放 ${fmt(plays)} 次`,
+      evidence: `总观看时长 ${fmt(wm)} 分钟 ÷ 播放 ${fmt(plays)} 次`,
     });
   const interactionMetrics = [
     {
@@ -87,14 +87,14 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
   ];
   if (plays === 0)
     limitations.push(
-      "有效播放次数为 0，综合互动次数率、点赞率、评论率和关注率均无法计算；这不代表这些指标为 0%。",
+      "播放次数为 0，综合互动次数率、点赞率、评论率和关注率均无法计算；这不代表这些指标为 0%。",
     );
   else
     interactionMetrics.forEach(({ name, value, numerator }) => {
       if (value !== null)
         facts.push({
           title: `${name} ${value.toFixed(2)}%`,
-          detail: "分子为行为次数而非去重用户数，分母为有效播放次数；结果允许超过 100%。",
+          detail: "分子为对应互动行为次数，分母为播放次数。",
           evidence: `${numerator} ÷ ${fmt(plays)} × 100%`,
         });
     });
@@ -139,7 +139,7 @@ export function buildRuleReport(ds: Dataset): AnalysisReport {
     const wA = avgWatchPerPlay(A),
       wB = avgWatchPerPlay(B);
     if (wA === null || wB === null)
-      limitations.push("前后周期中至少一段有效播放次数为 0，无法比较平均观看时长变化。");
+      limitations.push("前后周期中至少一段播放次数为 0，无法比较平均观看时长变化。");
     else if (wA === 0)
       limitations.push("前半周期平均观看时长为真实的 0 分钟，无法以其为分母计算变化率。");
     else {
