@@ -15,7 +15,7 @@ WITH video_behavior AS (
     GROUP BY video_id
 )
 SELECT
-    COALESCE(NULLIF(v.video_type, ''), '未知') AS video_type,
+    COALESCE(NULLIF(TRIM(v.video_type), ''), '未知') AS video_type,
     COUNT(DISTINCT b.video_id) AS video_count,
     SUM(b.record_count) AS record_count,
     SUM(b.click_count) AS click_count,
@@ -26,5 +26,5 @@ SELECT
 FROM video_behavior b
 JOIN video_features_basic v
     ON b.video_id = v.video_id
-GROUP BY COALESCE(NULLIF(v.video_type, ''), '未知')
+GROUP BY COALESCE(NULLIF(TRIM(v.video_type), ''), '未知')
 ORDER BY record_count DESC;
