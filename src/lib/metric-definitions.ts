@@ -14,7 +14,7 @@ export const METRIC_DEFS = {
   plays: {
     name: "观看次数",
     definition: "播放事件的数量（一次播放计 1 次，同一用户多次播放分别计数）。",
-    formula: "观看次数 = Σ 有效播放事件",
+    formula: "观看次数 = Σ 播放事件",
   },
   watchMinutes: {
     name: "总观看时长",
