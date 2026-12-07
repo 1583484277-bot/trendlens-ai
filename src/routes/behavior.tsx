@@ -108,22 +108,22 @@ function Behavior() {
     {
       label: "综合互动次数率",
       value: comprehensiveInteractionRate(r),
-      formula: `(点赞 ${fmt(likes)} + 评论 ${fmt(comments)} + 关注 ${fmt(follows)}) ÷ 有效播放 ${fmt(plays)} × 100%`,
+      formula: `(点赞 ${fmt(likes)} + 评论 ${fmt(comments)} + 关注 ${fmt(follows)}) ÷ 播放 ${fmt(plays)} × 100%`,
     },
     {
       label: "点赞率",
       value: interactionBehaviorRate(r, "likes"),
-      formula: `点赞 ${fmt(likes)} ÷ 有效播放 ${fmt(plays)} × 100%`,
+      formula: `点赞 ${fmt(likes)} ÷ 播放 ${fmt(plays)} × 100%`,
     },
     {
       label: "评论率",
       value: interactionBehaviorRate(r, "comments"),
-      formula: `评论 ${fmt(comments)} ÷ 有效播放 ${fmt(plays)} × 100%`,
+      formula: `评论 ${fmt(comments)} ÷ 播放 ${fmt(plays)} × 100%`,
     },
     {
       label: "关注率",
       value: interactionBehaviorRate(r, "follows"),
-      formula: `关注 ${fmt(follows)} ÷ 有效播放 ${fmt(plays)} × 100%`,
+      formula: `关注 ${fmt(follows)} ÷ 播放 ${fmt(plays)} × 100%`,
     },
   ];
   const interactionTrend = r.map((x) => ({
@@ -198,7 +198,7 @@ function Behavior() {
           label="平均观看时长"
           metric="avgWatch"
           value={averageWatch === null ? "无法计算" : averageWatch.toFixed(2) + " 分"}
-          {...(averageWatch === null ? { sub: "有效播放次数为0，不代表观看时长为0" } : {})}
+          {...(averageWatch === null ? { sub: "播放次数为0，不代表观看时长为0" } : {})}
           icon={<Clock className="size-4" />}
         />
         <StatCard
@@ -226,7 +226,7 @@ function Behavior() {
             <div key={item.label} className="rounded-lg bg-secondary p-3">
               <div className="font-medium">{item.label}</div>
               <div className="mt-1 font-display text-xl font-semibold">
-                {item.value === null ? "无法计算（有效播放次数为0）" : item.value.toFixed(2) + "%"}
+                {item.value === null ? "无法计算（播放次数为0）" : item.value.toFixed(2) + "%"}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">= {item.formula}</div>
             </div>
